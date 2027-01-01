@@ -1,3 +1,4 @@
+import {study} from './study.js'
 import {choose} from './decoder.js'
 import {everyday} from './everyday.js'
 import topics from './topics.js'
@@ -122,6 +123,8 @@ export function localAnswer(text,history=[]){
  const q=text.trim()
  if(greeting(q))return {text:tamil||/^vanakkam/i.test(q)?'வணக்கம்! நான் Nexus Zero. இன்று என்ன உதவி வேண்டும்?':'Hi! I’m Nexus Zero. What would you like to learn today?'}
  const last=history.at(-1)
+ const lesson=study(words(q).join(' '),last,tamil)
+ if(lesson)return lesson
  const pair=q.replace(/^(?:compare|difference between|ஒப்பிடு) /i,'').replace(/(?: ஒப்பிடு| வித்தியாசம்)?[?]*$/,'').split(/ (?:vs\.?|and|versus|மற்றும்) /i)
  if(pair.length===2){
   const ids=pair.map(intentOf)
@@ -161,6 +164,7 @@ export function localAnswer(text,history=[]){
  const useTamil=Boolean(/in tamil|தமிழில்|tamil la|\b(na|naa|sollu|sollunga|ethukku|kudu)\b/i.test(q)||(!/in english|ஆங்கிலத்தில்/i.test(q)&&(tamil||example&&last?.tamil)))
  const language=/english la|in english|ஆங்கிலத்தில்/i.test(q)?false:useTamil
  const showExample=example||((repeat||colloquial)&&last?.intent===intent&&last?.showExample)
+ if((repeat||colloquial)&&last?.both&&intent===last.intent)return {text:topics[intent][language?2:1]+'\n\n'+topics[intent][language?4:3],intent,tamil:language,both:true,showExample:true}
  return {text:topics[intent][(showExample?3:1)+(language?1:0)],intent,tamil:language,showExample:!!showExample}
 }
 let runtime

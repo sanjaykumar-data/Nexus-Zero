@@ -186,7 +186,7 @@ function switchMode(chat,keep=false){
 function describe(){
  const mode=$('engine').value
  $('title').textContent=mode==='lite'?'What would you like to learn?':'Offline chat'
- $('intro').textContent=mode==='lite'?'Try “இன்னைக்கு டேட் என்ன?”, “Capital of Japan” or “5 km to m”. For a summary, paste text after “Summarize:”.':mode==='file'?'Choose a trusted GGUF chat file under 1.8 GB. It stays on this device for this tab.':'Uses the language model already installed by your browser.'
+ $('intro').textContent=mode==='lite'?'Try “Python உதாரணத்துடன் விளக்கு”, “Quiz me on SQL” or “2x + 5 = 17”. Reply A, B or C to a quiz.':mode==='file'?'Choose a trusted GGUF chat file under 1.8 GB. It stays on this device for this tab.':'Uses the language model already installed by your browser.'
  $('choose').hidden=mode!=='file'
 }
 $('pdfmode').onclick=()=>switchMode(false)

@@ -4,6 +4,7 @@ for(const [city,z] of Object.entries({'லண்டன்':'Europe/London','ட�
 export function tools(input,now,history){
  const q=input.trim().normalize().replace(/[?!.]+$/,'').trim()
  const ta=/[\u0b80-\u0bff]/.test(q)
+ if(q.includes("=")){const equation=linear(q,ta);if(equation)return equation}
  const city=q.match(/^(?:(?:what(?:'s| is) (?:the )?)?(?:current )?time (?:is it )?in (.+)|(.+?)(?:யில்|வில்|ல்)? (?:இப்போது |இப்போ )?(?:நேரம் என்ன|மணி என்ன|என்ன மணி|time))$/i)
  if(city){
   const place=(city[1]||city[2]).toLowerCase()
@@ -44,4 +45,18 @@ export function tools(input,now,history){
   if(i!==tokens.length)throw Error()
   return {number,text:steps.join('\n')||String(number),source:'Calculator'}
  }catch{return {text:ta?'கணக்கைச் சரிபார்க்கவும்.':'Check the expression, previous answer or division by zero.'}}
+}
+
+// Integer coefficients only. Keep the exact fraction for non-integral answers.
+function linear(input,ta){
+ const s=input.toLowerCase().replace(/^(solve|தீர்க்கவும்|தீர்வு)\s*:?\s*/,'').replace(/\s+/g,'')
+ const m=s.match(/^([+-]?\d{0,6})x([+-]\d{1,6})?=([+-]?\d{1,6})$/)
+ if(!m)return
+ const a=Number(m[1]==='-'?'-1':m[1]==='+'||!m[1]?'1':m[1]),b=Number(m[2]||0),c=Number(m[3])
+ const source='Algebra'
+ if(!a)return {source,text:b===c?(ta?'எல்லா மதிப்புகளும் பொருந்தும்.':'All real numbers solve this equation.'):(ta?'தீர்வு இல்லை.':'No solution.')}
+ const n=c-b,number=n/a
+ const move=b?(ta?'இருபுறமும் ':'On both sides, ')+(b>0?(ta?'கழிக்கவும் ':'subtract '):(ta?'கூட்டவும் ':'add '))+Math.abs(b)+'\n':''
+ const value=n%a?(a<0?-n:n)+'/'+Math.abs(a)+' ≈ '+Number(number.toPrecision(9)):String(number)
+ return {source,number,text:move+a+'x = '+n+'\n'+(ta?'இருபுறமும் வகுக்கவும் ':'Divide both sides by ')+a+'\nx = '+value}
 }
