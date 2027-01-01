@@ -153,6 +153,7 @@ export function localAnswer(text,history=[]){
  let detected=intentOf(topic)
  if(detected<0&&cleanTopic!==topic)detected=intentOf(cleanTopic)
  if(detected<0)detected=related(cleanTopic)
+ if(detected<0)detected=tolerant(cleanTopic)
  const colloquial=/^(தமிழ்ல சொல்லு|தமிழ்ல சொல்லுங்க|tamil la sollu|english la sollu|தமிழில் சொல்லுங்கள்)[?.!]*$/i.test(q)
  const intent=detected>=0?detected:(example||repeat||colloquial?last?.intent:-1)
  if(intent==null||intent<0)return {text:tamil?'இது என் உள்ளமைந்த பாடங்களில் இல்லை. Python, SQL அல்லது இயந்திரக் கற்றல் பற்றிக் கேட்கலாம். மற்ற கேள்விகளுக்கு உள்ளூர் GGUF மாதிரியைத் தேர்வு செய்யவும்.':'I don’t have that answer in Lite. I can check dates, convert units, look up countries and elements, explain study topics and summarize text. Select a local GGUF model for open-ended chat.'}
@@ -226,4 +227,22 @@ export function predict(prefix){
   s+=[...prefixes.get(s)].sort((a,b)=>row.get(b)-row.get(a))[0]
  }
  return s
+}
+
+import weights53 from './coeff.js'
+import {features} from './match.js'
+const targets=samples.map(r=>[[...r.x].join(' '),r.intent]).filter(([t,id])=>id&&t.length>=7)
+function tolerant(text){
+ const q=keys(text).join(' ')
+ if(q.length<6||q.length>48)return -1
+ const scores=new Map()
+ for(const [target,id] of targets){
+  if(Math.abs(q.length-target.length)>2||q.split(' ').length!==target.split(' ').length)continue
+  const f=features(q,target)
+  if(f[0]<.70)continue
+  const logit=f.reduce((sum,v,i)=>sum+weights53[i+1]*v,weights53[0])
+  scores.set(id,Math.max(scores.get(id)??-Infinity,logit))
+ }
+ const [first,second]=[...scores].sort((a,b)=>b[1]-a[1])
+ return first&&first[1]>1.5&&(!second||first[1]-second[1]>1)?first[0]:-1
 }
