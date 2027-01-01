@@ -1,0 +1,102 @@
+
+const $=id=>document.getElementById(id)
+const statusText=t=>$('status').textContent=t
+const node=(tag,t)=>{let n=document.createElement(tag);n.textContent=t;return n}
+let docs=[],revision=0
+import {api} from './library.js'
+function reset(){
+ revision++;$('chat').replaceChildren();$('hero').hidden=false;$('send').disabled=false
+ $('query').value='';$('source').textContent=$('body').textContent='';statusText('')
+}
+function render(){
+ $('files').replaceChildren();$('count').textContent='LIBRARY  /  '+docs.length
+ $('sample').hidden=$('drop').hidden=!!docs.length
+ $('title').textContent=docs.length?'What would you like to find?':'Explore your documents'
+ $('intro').textContent=docs.length?'Search for a topic, phrase or figure. Select any result to read the source page.':'Add a PDF to search its contents and open the exact page behind each result.'
+ if(!docs.length)$('files').append(node('p','No PDFs added yet.'))
+ for(let d of docs){
+  let row=node('div',''),b=node('button',d.name),del=node('button','×')
+  row.className='row';b.title=d.name+' · '+d.pages+' pages'
+  if($('scope').value===d.id)b.className='active'
+  b.onclick=()=>{$('scope').value=d.id;render();$('side').classList.remove('open');$('query').focus()}
+  del.setAttribute('aria-label','Remove '+d.name)
+  del.onclick=async()=>{if(confirm('Remove '+d.name+' and clear this conversation?')){
+   try{await api('/library/'+d.id,{method:'DELETE'});reset();await refresh()}catch(e){statusText(e.message)}
+  }}
+  row.append(b,del);$('files').append(row)
+ }
+}
+async function refresh(){
+ const data=await api('/library');docs=data.docs
+ let old=$('scope').value
+ $('scope').replaceChildren(new Option('All documents',''),...docs.map(d=>new Option(d.name,d.id)))
+ if(docs.some(d=>d.id===old))$('scope').value=old
+ render()
+}
+for(let id of ['add','drop','plus'])$(id).onclick=()=>$('pick').click()
+$('menu').onclick=()=>$('side').classList.add('open')
+$('close').onclick=()=>$('side').classList.remove('open')
+$('scope').onchange=render;$('reset').onclick=reset
+$('sample').onclick=async()=>{
+ const bytes=Uint8Array.from(atob('JVBERi0xLjMKJZOMi54gUmVwb3J0TGFiIEdlbmVyYXRlZCBQREYgZG9jdW1lbnQgKG9wZW5zb3VyY2UpCjEgMCBvYmoKPDwKL0YxIDIgMCBSCj4+CmVuZG9iagoyIDAgb2JqCjw8Ci9CYXNlRm9udCAvSGVsdmV0aWNhIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nIC9OYW1lIC9GMSAvU3VidHlwZSAvVHlwZTEgL1R5cGUgL0ZvbnQKPj4KZW5kb2JqCjMgMCBvYmoKPDwKL0NvbnRlbnRzIDggMCBSIC9NZWRpYUJveCBbIDAgMCA1OTUuMjc1NiA4NDEuODg5OCBdIC9QYXJlbnQgNyAwIFIgL1Jlc291cmNlcyA8PAovRm9udCAxIDAgUiAvUHJvY1NldCBbIC9QREYgL1RleHQgL0ltYWdlQiAvSW1hZ2VDIC9JbWFnZUkgXQo+PiAvUm90YXRlIDAgL1RyYW5zIDw8Cgo+PiAKICAvVHlwZSAvUGFnZQo+PgplbmRvYmoKNCAwIG9iago8PAovQ29udGVudHMgOSAwIFIgL01lZGlhQm94IFsgMCAwIDU5NS4yNzU2IDg0MS44ODk4IF0gL1BhcmVudCA3IDAgUiAvUmVzb3VyY2VzIDw8Ci9Gb250IDEgMCBSIC9Qcm9jU2V0IFsgL1BERiAvVGV4dCAvSW1hZ2VCIC9JbWFnZUMgL0ltYWdlSSBdCj4+IC9Sb3RhdGUgMCAvVHJhbnMgPDwKCj4+IAogIC9UeXBlIC9QYWdlCj4+CmVuZG9iago1IDAgb2JqCjw8Ci9QYWdlTW9kZSAvVXNlTm9uZSAvUGFnZXMgNyAwIFIgL1R5cGUgL0NhdGFsb2cKPj4KZW5kb2JqCjYgMCBvYmoKPDwKL0F1dGhvciAoYW5vbnltb3VzKSAvQ3JlYXRpb25EYXRlIChEOjIwMjcwMTAxMTEzNTMyKzA1JzAwJykgL0NyZWF0b3IgKGFub255bW91cykgL0tleXdvcmRzICgpIC9Nb2REYXRlIChEOjIwMjcwMTAxMTEzNTMyKzA1JzAwJykgL1Byb2R1Y2VyIChSZXBvcnRMYWIgUERGIExpYnJhcnkgLSBcKG9wZW5zb3VyY2VcKSkgCiAgL1N1YmplY3QgKHVuc3BlY2lmaWVkKSAvVGl0bGUgKHVudGl0bGVkKSAvVHJhcHBlZCAvRmFsc2UKPj4KZW5kb2JqCjcgMCBvYmoKPDwKL0NvdW50IDIgL0tpZHMgWyAzIDAgUiA0IDAgUiBdIC9UeXBlIC9QYWdlcwo+PgplbmRvYmoKOCAwIG9iago8PAovRmlsdGVyIFsgL0FTQ0lJODVEZWNvZGUgL0ZsYXRlRGVjb2RlIF0gL0xlbmd0aCAxMTQKPj4Kc3RyZWFtCkdhcFFoMEU9RiwwVVxIM1RccE5ZVF5RS2s/dGM+SVAsO1cjVTFeMjNpaFBFTV8/Q1c0S0lTaTo6YlhnXjpeRzBDY3U/Kjg4MWkhLjohRzFjYT1nMTwuYShMO2YyTiR0O0AoWU9rdSRAPyE3LUU5U0h+PmVuZHN0cmVhbQplbmRvYmoKOSAwIG9iago8PAovRmlsdGVyIFsgL0FTQ0lJODVEZWNvZGUgL0ZsYXRlRGVjb2RlIF0gL0xlbmd0aCAxMzcKPj4Kc3RyZWFtCkdhcEBFWW1TPzUmLV9yWWBLWmY4aFQ/IywnazFhYjVHNEsvRV5DNnJAYz8ybE1FSTg4KG5NO0lhY0E/dDc2K1RWM01IaDo+c3JUPmcyKCpwQmNmPGdKQm1NJ0VnQ290alBrRFZmczJGazsjUDlxTy43RkpZTkJFXHA/MzAsXkszNkI5SCJyXH4+ZW5kc3RyZWFtCmVuZG9iagp4cmVmCjAgMTAKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDYxIDAwMDAwIG4gCjAwMDAwMDAwOTIgMDAwMDAgbiAKMDAwMDAwMDE5OSAwMDAwMCBuIAowMDAwMDAwNDAyIDAwMDAwIG4gCjAwMDAwMDA2MDUgMDAwMDAgbiAKMDAwMDAwMDY3MyAwMDAwMCBuIAowMDAwMDAwOTM0IDAwMDAwIG4gCjAwMDAwMDA5OTkgMDAwMDAgbiAKMDAwMDAwMTIwMyAwMDAwMCBuIAp0cmFpbGVyCjw8Ci9JRCAKWzxjNjMxZTg0MjYwZmZkZTU0NjY1OTdjYWIwMDdiMzQwNz48YzYzMWU4NDI2MGZmZGU1NDY2NTk3Y2FiMDA3YjM0MDc+XQolIFJlcG9ydExhYiBnZW5lcmF0ZWQgUERGIGRvY3VtZW50IC0tIGRpZ2VzdCAob3BlbnNvdXJjZSkKCi9JbmZvIDYgMCBSCi9Sb290IDUgMCBSCi9TaXplIDEwCj4+CnN0YXJ0eHJlZgoxNDMwCiUlRU9GCg=='),c=>c.charCodeAt(0))
+ await upload([new File([bytes],'Turbine study.pdf',{type:'application/pdf'})])
+ if(docs.length)$('query').value='What was the turbine efficiency?'
+}
+async function upload(files){
+ $('side').classList.remove('open')
+ let errors=[]
+ for(let f of files){
+  statusText('Indexing '+f.name+'…')
+  try{await api('/library?name='+encodeURIComponent(f.name),{method:'PUT',body:f})}
+  catch(e){errors.push(f.name+' · '+e.message)}
+ }
+ try{await refresh();statusText(errors.join(' · ')||'Ready to search');$('query').focus()}catch(e){statusText(e.message)}
+}
+$('pick').onchange=e=>{upload([...e.target.files]);e.target.value=''}
+document.ondragover=e=>{e.preventDefault();$('ask').classList.add('drag')}
+document.ondragleave=()=>$('ask').classList.remove('drag')
+document.ondrop=e=>{e.preventDefault();$('ask').classList.remove('drag');upload([...e.dataTransfer.files])}
+$('ask').onsubmit=async e=>{
+ e.preventDefault()
+ if(!docs.length){statusText('Add a PDF to start searching.');return}
+ if($('send').disabled)return; const q=$('query').value.trim(),version=++revision
+ $('send').disabled=true;statusText('Searching on this device…')
+ try{
+  const result=await api('/search?'+new URLSearchParams({q,doc:$('scope').value}))
+  if(version!==revision)return
+  $('hero').hidden=true
+  const a=node('article','');a.append(node('h2',q))
+  if(result.answer){
+   const line=node('p',result.answer)
+   if(result.quoted)line.className='quote'
+   a.append(node('small',result.quoted?'NEXUS EVIDENCE 1 · DIRECT QUOTE':'NEXUS EVIDENCE 1'),line)
+  }
+  a.append(node('small',result.hits.length?'SOURCE PASSAGES':'No matches. Try another keyword or broaden your search.'))
+  result.hits.forEach((h,i)=>{
+   let b=node('button','['+(i+1)+']  '+h.name+'  ·  Page '+h.page+'  ↗')
+   b.className='hit';b.append(node('p',h.body))
+   b.onclick=async()=>{
+    try{let page=await api('/page/'+h.doc+'/'+h.page)
+     $('source').textContent=h.name+' · Page '+h.page;$('body').textContent=page.text;$('reader').showModal();$('reader').scrollTop=0
+    }catch(e){statusText(e.message)}
+   };a.append(b)
+  })
+  $('chat').append(a);a.scrollIntoView();$('query').value='';statusText('')
+ }catch(e){if(version===revision)statusText(e.message)}
+ finally{if(version===revision)$('send').disabled=false}
+}
+refresh().catch(e=>statusText(e.message))
+
+$('dismiss').onclick=()=>$('reader').close()
+if('serviceWorker' in navigator){
+ const label=$('offline')
+ label.textContent='Saving offline…'
+ navigator.serviceWorker.register('/sw.js').then(async reg=>{
+   const pending=reg.installing
+   if(pending)pending.addEventListener('statechange',()=>{
+     if(pending.state==='redundant')label.textContent='Cache failed'
+   })
+   await navigator.serviceWorker.ready
+   label.textContent='Offline ready'
+ }).catch(()=>label.textContent='Cache failed')
+}
