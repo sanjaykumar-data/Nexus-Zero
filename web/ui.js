@@ -15,7 +15,7 @@ function render(){
  $('files').replaceChildren();$('count').textContent='LIBRARY  /  '+docs.length
  $('sample').hidden=$('drop').hidden=!!docs.length
  $('title').textContent=docs.length?'What would you like to find?':'Explore your documents'
- $('intro').textContent=docs.length?'Search for a topic, phrase or figure. Select any result to read the source page.':'Add a PDF to search its contents and open the exact page behind each result.'
+ $('intro').textContent=docs.length?'Use “quotes” to find an exact phrase. Select a result to read its page.':'Add a PDF to search its contents and open the exact page behind each result.'
  if(!docs.length)$('files').append(node('p','No PDFs added yet.'))
  for(let d of docs){
   let row=node('div',''),b=node('button',d.name),del=node('button','×')

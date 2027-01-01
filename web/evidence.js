@@ -14,6 +14,23 @@ import model from './weights.js'
 import {query,features,neuralFeatures} from './features.js'
 
 export function evaluate(docs,q){
+ const phrase=q.trim().match(/^[“"]([^"”]+)[”"]$/u)?.[1]||
+   q.trim().match(/^(.+?)\s+(?:வரும்|உள்ள|இடம்பெறும்|கொண்ட)\s+(?:குறள்|வரி|பக்கம்|வாக்கியம்)\s*(?:எது|என்ன)?\s*[?？]?$/u)?.[1]
+ if(phrase){
+   const normalize=s=>s.normalize('NFC').toLowerCase().replace(/\s+/gu,' ').trim()
+   const needle=normalize(phrase.replace(/^[“"]|[”"]$/gu,''))
+   if(!needle)throw Error('Enter a phrase to find.')
+   const hits=[]
+   for(const doc of docs)doc.pages.forEach((page,i)=>{
+     if(hits.length>=5||!normalize(page).includes(needle))return
+     const body=page.split(/(?<=[.!?।])\s+|\n+/u).find(line=>normalize(line).includes(needle))
+     const source=(body||page).normalize('NFC').replace(/\s+/gu,' ').trim()
+     const at=source.toLowerCase().indexOf(needle)
+     const excerpt=source.length<=650?source:source.slice(Math.max(0,at-65),at+needle.length+65)
+     hits.push({doc:doc.id,name:doc.name,page:i+1,body:excerpt})
+   })
+   return {hits,quoted:!!hits.length,answer:hits.length?hits[0].body+' [1]':'Exact phrase not found.'}
+ }
  const spec=query(q)
  if(!spec.keys.length)throw Error('Include a topic, name or number.')
  const best=[]
