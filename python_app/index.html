@@ -28,7 +28,8 @@
 <div role="status" id="status"></div></footer></main>
 <input type="file" id="pick" multiple accept=".pdf" hidden>
 <dialog id="reader"><button style="float:right" onclick="this.parentElement.close()">Close ×</button><h2 id="source"></h2><p id="body"></p></dialog>
-<script>
+<script type="module">
+import {everyday} from './everyday.js' 
 const $=id=>document.getElementById(id)
 const statusText=t=>$('status').textContent=t
 const node=(tag,t)=>{let n=document.createElement(tag);n.textContent=t;return n}
@@ -112,6 +113,13 @@ $('ask').onsubmit=async e=>{
  e.preventDefault()
  if($('send').disabled)return
  const input=$('query').value.trim()
+ const quick=everyday(input)
+ if(quick&&(general||!docs.length||quick.source==='Device clock')){
+  const a=node('article','')
+  a.append(node('h2',input),node('small',quick.source),node('p',quick.text))
+  $('hero').hidden=true;$('chat').append(a);a.scrollIntoView()
+  $('query').value='';statusText('');return
+ }
  if(/^(hi+|hello+|hey+|hai+|vanakkam|வணக்கம்|ஹாய்|ஹலோ|ஹை)[.!? 👋🙏]*$/iu.test(input)){
   const a=node('article','')
   const tamil=/[஀-௿]|vanakkam/i.test(input)

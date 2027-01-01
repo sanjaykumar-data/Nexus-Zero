@@ -20,6 +20,11 @@ async function greet(input,method,expected){
  assert.equal($('send').disabled,false)
 }
 await greet('Hi','key',/Hi!/)
+await greet('இன்னைக்கு டேட் என்ன?', 'key', /Device clock/)
+await greet('today date', 'click', /Device clock/)
+await greet('Capital of Japan','key',/Tokyo/)
+$('pdfmode').click()
+await greet('innaiku date enna','click',/Device clock/)
 await greet('வணக்கம்','click',/வணக்கம்!/)
 $('pdfmode').click()
 await greet('hai 👋','click',/Hi!/)

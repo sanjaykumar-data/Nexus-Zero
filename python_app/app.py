@@ -50,6 +50,16 @@ def home():
     return FileResponse(Path(__file__).with_name('index.html'))
 
 
+@app.get('/everyday.js')
+def everyday():
+    return FileResponse(Path(__file__).with_name('everyday.js'),media_type='text/javascript')
+
+
+@app.get('/catalog.js')
+def catalog():
+    return FileResponse(Path(__file__).with_name('catalog.js'),media_type='text/javascript')
+
+
 @app.get('/library')
 def library():
     with database() as db:

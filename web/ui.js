@@ -1,3 +1,4 @@
+import {everyday} from './everyday.js'
 
 const $=id=>document.getElementById(id)
 const statusText=t=>$('status').textContent=t
@@ -73,7 +74,8 @@ $('ask').onsubmit=async e=>{
  if(!$('query').value.trim())return
  if($('send').disabled||running)return
  const q=$('query').value.trim()
- if(!general&&(!docs.length||greeting(q))){
+ const direct=everyday(q,new Date(),history)
+ if(!general&&(!docs.length||greeting(q)||direct?.source==='Device clock')){
   $('engine').value='lite'
   switchMode(true,true)
  }
@@ -85,13 +87,13 @@ $('ask').onsubmit=async e=>{
    const control=new AbortController()
    running=control
    const a=node('article',''),response=node('p','…')
-   const label=engine==='lite'?'Nexus Lite':$('engine').selectedOptions[0].textContent
+   const label=direct?.source||(engine==='lite'?'Nexus Lite':$('engine').selectedOptions[0].textContent)
    a.append(node('h2',q),node('small',label),response)
    $('hero').hidden=true;$('chat').append(a);a.scrollIntoView()
    $('stop').hidden=false;$('engine').disabled=$('choose').disabled=true
    statusText('Working locally…')
    try{
-    const result=await reply(engine,q,history,control.signal,part=>{response.textContent=part})
+    const result=direct??await reply(engine,q,history,control.signal,part=>{response.textContent=part})
     if(version!==revision||control.signal.aborted){response.textContent='Stopped';return}
     history.push({...result,q});history=history.slice(-6)
     response.textContent=result.text
@@ -181,7 +183,7 @@ function switchMode(chat,keep=false){
 function describe(){
  const mode=$('engine').value
  $('title').textContent=mode==='lite'?'What would you like to learn?':'Offline chat'
- $('intro').textContent=mode==='lite'?'Try “What is machine learning?” then “தமிழில்”. For a summary, type “Summarize:” and paste text.':mode==='file'?'Choose a trusted GGUF chat file under 1.8 GB. It stays on this device for this tab.':'Uses the language model already installed by your browser.'
+ $('intro').textContent=mode==='lite'?'Try “இன்னைக்கு டேட் என்ன?”, “Capital of Japan” or “5 km to m”. For a summary, paste text after “Summarize:”.':mode==='file'?'Choose a trusted GGUF chat file under 1.8 GB. It stays on this device for this tab.':'Uses the language model already installed by your browser.'
  $('choose').hidden=mode!=='file'
 }
 $('pdfmode').onclick=()=>switchMode(false)

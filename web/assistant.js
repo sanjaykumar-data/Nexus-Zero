@@ -1,3 +1,4 @@
+import {everyday} from './everyday.js'
 import topics from './topics.js'
 const ta=s=>/[\u0b80-\u0bff]/u.test(s)
 const words=s=>s.normalize('NFC').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)||[]
@@ -43,6 +44,8 @@ export function greeting(text){
  return /^(?:hi+|hai+|he+y+|hello+|vanakkam|வணக்கம்|ஹாய்|ஹை|ஹலோ|ஹலோ)(?:\s+(?:nexus(?: zero)?|there|bro))?$/iu.test(value)
 }
 export function localAnswer(text,history=[]){
+ const direct=everyday(text,new Date(),history)
+ if(direct)return direct
  const tamil=ta(text)
  const q=text.trim()
  if(greeting(q))return {text:tamil||/^vanakkam/i.test(q)?'வணக்கம்! நான் Nexus Zero. இன்று என்ன உதவி வேண்டும்?':'Hi! I’m Nexus Zero. What would you like to learn today?'}
@@ -72,7 +75,7 @@ export function localAnswer(text,history=[]){
  const topic=q.replace(/^(?:in tamil|in english|தமிழில்|ஆங்கிலத்தில்|explain in tamil|explain in english)\s+/i,'').replace(/\s+(?:in tamil|in english|தமிழில்|ஆங்கிலத்தில்)$/i,'')
  const detected=intentOf(topic)
  const intent=detected>=0?detected:(example||repeat?last?.intent:-1)
- if(intent==null||intent<0)return {text:tamil?'இது என் உள்ளமைந்த பாடங்களில் இல்லை. Python, SQL அல்லது இயந்திரக் கற்றல் பற்றிக் கேட்கலாம். மற்ற கேள்விகளுக்கு உள்ளூர் GGUF மாதிரியைத் தேர்வு செய்யவும்.':'I can explain Python, SQL, machine learning and a few related topics, calculate or summarize pasted text. Select a local GGUF model for open-ended chat.'}
+ if(intent==null||intent<0)return {text:tamil?'இது என் உள்ளமைந்த பாடங்களில் இல்லை. Python, SQL அல்லது இயந்திரக் கற்றல் பற்றிக் கேட்கலாம். மற்ற கேள்விகளுக்கு உள்ளூர் GGUF மாதிரியைத் தேர்வு செய்யவும்.':'I don’t have that answer in Lite. I can check dates, convert units, look up countries and elements, explain study topics and summarize text. Select a local GGUF model for open-ended chat.'}
  const useTamil=/in tamil|தமிழில்/i.test(q)||(!/in english|ஆங்கிலத்தில்/i.test(q)&&(tamil||example&&last?.tamil))
  return {text:topics[intent][(example?3:1)+(useTamil?1:0)],intent,tamil:useTamil}
 }

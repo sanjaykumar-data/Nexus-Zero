@@ -73,3 +73,16 @@ A module worker builds an inverted index after multi-page import. The first quer
 Reproduce the Node search benchmark with node benchmark.mjs dev-v1.1.json. Treat the first 400 held-out paragraphs as pages, run 20 distinct questions and compare stdout across revisions. Timing goes to stderr, with the first request separated from the median of the remaining 19. For the earlier baseline copy benchmark.mjs into web/ at commit 9215af566fb9ba9baf6494e2044ebbe34a1c7626. This isolates the ranking code. It excludes rendering, network, browser storage and model generation.
 
 Nexus Lite also handles mean, median, sum and follow-up arithmetic. Try “சராசரி 10 20 30” then “ans * 2”.
+
+## 4.3 — everyday offline answers
+
+The device clock handles Tamil, Tanglish and English calendar and time questions locally, including yesterday, tomorrow and day offsets. The date depends on device time and timezone, with explicit India requests using Asia/Kolkata. Clock questions bypass the model and PDF retrieval. For a literal PDF search put the phrase in double quotes. No internet clock or location API is called.
+
+The offline table includes 249 country/territory records and 118 elements. Coverage varies by field. Capitals and currencies can change and multi-capital entries may be incomplete. Static tables are for reference. Country labels can use the browser's built-in Tamil region names. In web chat ask "Capital of Japan" followed by "its currency?". Other examples include "இன்னைக்கு டேட் என்ன?", "in 10 days", "atomic number of oxygen" and "5 km to m".
+
+Sources for the static data
+
+* [DataHub country codes](https://github.com/datasets/country-codes) — see the source metadata and upstream credits. [PDDL 1.0](https://opendatacommons.org/licenses/pddl/1-0/). Only codes, names, capital, region and currency fields retained. Minor display edits for LK, ZA and US.
+* [Bowserinator periodic table](https://github.com/Bowserinator/Periodic-Table-JSON) — derived numeric and identifier data only. No descriptions, images or biographies. The element order supplies the atomic number.
+
+Run python catalog.py country-codes.csv PeriodicTableJSON.json with the upstream files to regenerate. Keep copies of catalog.js and everyday.js synchronized with python_app. Run node everyday.test.js for rollover, timezones, exclusions, units and data tests. These additions are deterministic tools and data, not additional language model training.
