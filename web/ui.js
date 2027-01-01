@@ -111,7 +111,14 @@ $('ask').onsubmit=async e=>{
    $('stop').hidden=false;$('engine').disabled=$('choose').disabled=true
    statusText('Working locally…')
    try{
-    const result=direct??await reply(engine,q,history,control.signal,part=>{response.textContent=part})
+    let nextPaint=0
+    const result=direct??await reply(engine,q,history,control.signal,part=>{
+     const now=performance.now()
+     if(now>=nextPaint){
+      response.textContent=part
+      nextPaint=now+50
+     }
+    })
     if(version!==revision||control.signal.aborted){response.textContent='Stopped';return}
     history.push({...result,q})
     response.textContent=result.text
@@ -223,7 +230,7 @@ $('general').onclick=()=>switchMode(true)
 $('engine').onchange=async()=>{
  reset();describe()
  if($('engine').value!=='file'){
-  $('choose').textContent='Load GGUF';await unload().catch(()=>{})
+  activeModel='';$('choose').textContent='Load GGUF';await unload().catch(()=>{})
  }
 }
 $('choose').onclick=()=>$('gguf').click()
@@ -233,8 +240,13 @@ $('gguf').onchange=async()=>{
  $('engine').disabled=$('choose').disabled=$('send').disabled=true
  reset();$('send').disabled=true
  statusText('Loading model on this device…')
- try{await loadFile(file);$('choose').textContent='Replace GGUF';statusText('Ready · '+file.name)}
- catch(e){statusText(e.message)}
+ try{
+  const result=await loadFile(file,currentProfile())
+  activeModel=[file.name,result.name,result.threads+' CPU thread(s)',result.context+' tokens',result.gpu?'GPU requested':'CPU',result.fallback?'Fallback active':''].filter(Boolean).join(' · ')
+  $('choose').textContent='Replace GGUF'
+  statusText('Ready · '+activeModel)
+ }
+ catch(e){await unload().catch(()=>{});activeModel='';$('choose').textContent='Load GGUF';$('engine').value='lite';describe();statusText(e.message+' Nexus Lite is active.')}
  finally{$('engine').disabled=$('choose').disabled=$('send').disabled=false}
 }
 $('stop').onclick=halt
@@ -562,3 +574,47 @@ $('latest').onclick=()=>{
  updateJump()
 }
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(updateJump).observe($('chat'))
+
+import {capabilities, plan} from './engines.js'
+import {classify} from './study.js'
+import {logits} from './decoder.js'
+const hardware=capabilities()
+let activeModel=''
+const currentProfile=()=>plan(hardware,$('profile').value,$('useGpu').checked)
+function showBudget(){
+ const selected=currentProfile()
+ $('engineStatus').textContent=activeModel||'Nexus Lite is ready. A local GGUF model is optional.'
+ $('wasmState').textContent=hardware.wasm?'WebAssembly available':'Unavailable'
+ $('libraryBudget').textContent='Up to '+plan(hardware).docs+' files'
+ $('profileInfo').textContent=selected.name+' · Up to '+selected.threads+' CPU thread(s) · '+selected.context+' context tokens · '+selected.output+' output tokens'
+ $('useGpu').disabled=!hardware.gpu||selected.name==='light'
+ $('gpuDetails').textContent=selected.name==='light'?'Light uses the CPU.':hardware.gpu?'Experimental. GPU support depends on the model and browser.':'GPU acceleration unavailable here. Use CPU mode.'
+}
+$('engine').querySelector('[value="file"]').disabled=!hardware.wasm
+$('profile').onchange=showBudget
+$('useGpu').onchange=showBudget
+$('tune').onclick=()=>{showBudget();$('performance').showModal()}
+$('exitPerformance').onclick=()=>$('performance').close()
+$('runBenchmark').onclick=async()=>{
+ const button=$('runBenchmark'),report=$('speedResult')
+ button.disabled=true
+ report.textContent='Testing local predictions…'
+ try{
+  const prompts=['what is machine','தமிழில் விளக்கு','explain how a database','ஒளிச்சேர்க்கை','what is a neural','கற்றல் என்றால்']
+  const commands=['explain topic with example','topic உதாரணம்','quiz me on topic','topic பற்றி சொல்லு','topic salary','topic example kudu'].map(s=>s.split(' '))
+  const results=[]
+  for(let round=0;round<6;round++){
+   await new Promise(resolve=>setTimeout(resolve,10))
+   if(!$('performance').open)return
+   const start=performance.now()
+   for(let i=0;i<6;i++){
+    if(!logits(prompts[i]).every(Number.isFinite))throw Error()
+    classify(commands[i])
+   }
+   if(round)results.push((performance.now()-start)/6)
+  }
+  const median=results.sort((a,b)=>a-b)[2]
+  report.textContent=median.toFixed(2)+' ms per pair · Median of five warm runs. Each pair predicts one character and one instruction type. GGUF speed is separate.'
+ }catch{report.textContent='Speed test unavailable in this browser.'}
+ finally{button.disabled=false}
+}

@@ -1,4 +1,29 @@
-# Nexus Evidence 3
+# Nexus Zero 6.2
+
+Open [Nexus Zero](https://nexus-zero-beta.vercel.app/) online in each browser profile. Click the offline indicator and verify that every file is available. Reopen the same URL in the same profile after disconnecting. Use Check updates while online to install changes. Clearing site data deletes local conversations, files and the offline copy.
+
+## Choose an engine
+
+Nexus Lite handles built-in skills, 41 study topics and local calculations. It uses small trained models for instruction selection, evidence ranking and completion. It does not generate arbitrary answers. Browser AI appears only when the browser reports a local model as available. Local GGUF requires a compatible trusted single chat model under 1.8 GB. You select it again after reloading. The app makes no model downloads.
+
+The sliders button beside the engine selector opens Model settings. Auto uses the browser's reported logical cores and approximate memory when available. Hardware brands play no role. One or two reported cores or up to 2 GB of reported memory select Light. At least eight cores and 8 GB select Extended. Other cases use Balanced. Missing CPU information defaults to one thread. A user override applies to the next GGUF load in this tab. The search worker uses the automatic profile independently.
+
+| Profile | Context requested | Output limit | CPU thread ceiling | Cached library files |
+|---|---:|---:|---:|---:|
+| Light | 1,536 | 192 | 2 | 6 |
+| Balanced | 3,072 | 384 | 4 | 16 |
+| Extended | 6,144 | 768 | 8 | 32 |
+
+The runtime reserves a logical core when possible. Without cross-origin isolation or shared memory it requests one thread. Serve over HTTPS with the headers in vercel.json for these capabilities. Plain local HTTP on localhost can still exercise the single-thread path. GPU requests are optional and experimental. On a reported loading failure, the app tries CPU mode and, if needed, Light with one thread. A browser process killed by memory pressure cannot retry. GGUF prompt history keeps up to 12 complete recent exchanges within an estimated token budget. Model-specific chat templates may use more space.
+
+## Data and testing
+
+Regular chat histories stay unencrypted in IndexedDB. Temporary chat skips history. Opening Vault keeps new saved conversations and imports in separate encrypted stores. Import PDFs, UTF-8 TXT or Markdown into Library for local retrieval. These imports do not train model weights.
+
+Run npm install and npm run build in web/. The speed test uses fixed bilingual inputs and reports a warm median for the two Lite model components. Runtime interface checks and simulated fallback tests do not constitute measurements on physical hardware or on real GGUF weights.
+
+## Historical notes and reproducibility
+
 
 Open https://nexus-zero-beta.vercel.app/ once online. Wait for Offline ready. Then disconnect and use the same profile and address. After an update reopen the page. Check updates uses the network to check for revised app files. It never uploads training data. Offline chat is shown only if a built-in browser language model is already available. It receives typed chat and up to four previous chat turns, separate from PDF evidence. For Windows Qwen chat see ../python_app.
 

@@ -167,22 +167,21 @@ export function localAnswer(text,history=[]){
  if((repeat||colloquial)&&last?.both&&intent===last.intent)return {text:topics[intent][language?2:1]+'\n\n'+topics[intent][language?4:3],intent,tamil:language,both:true,showExample:true}
  return {text:topics[intent][(showExample?3:1)+(language?1:0)],intent,tamil:language,showExample:!!showExample}
 }
-let runtime
+import {capabilities, plan, openModel, fitConversation} from './engines.js'
+let runtime, settings
 export async function unload(){
  const old=runtime
- runtime=undefined
+ runtime=settings=undefined
  if(old)await old.exit()
 }
-export async function loadFile(file){
- if(!file||file.size>1.8e9||await file.slice(0,4).text()!=='GGUF')throw Error('Choose a single GGUF chat model under 1.8 GB.')
+export async function loadFile(file,profile=plan(capabilities())){
+ if(!file||file.size>1.8e9||file.size<24||await file.slice(0,4).text()!=='GGUF')throw Error('Choose a single GGUF chat model under 1.8 GB.')
  await unload()
  const {Wllama}=await import('./runtime.js')
- const instance=new Wllama({default:new URL('wllama.wasm',location.href).href})
- instance.setCompat(null)
- try{
-  await instance.loadModel([file],{n_threads:1,n_ctx:3072,n_gpu_layers:0})
-  runtime=instance
- }catch(e){await instance.exit().catch(()=>{});throw Error('Could not load this model. Try a smaller GGUF chat model in a current desktop browser.')}
+ const loaded=await openModel(()=>new Wllama({default:new URL('wllama.wasm',location.href).href}),file,profile)
+ runtime=loaded.instance
+ settings=loaded.settings
+ return settings
 }
 export async function reply(engine,text,history,signal,write){
  if(engine==='lite')return localAnswer(text,history)
@@ -195,8 +194,9 @@ export async function reply(engine,text,history,signal,write){
   finally{session.destroy()}
  }
  if(!runtime)throw Error('Choose a GGUF file first.')
+ const request=await fitConversation(runtime,settings,messages[0],text,history,signal)
  let out=''
- await runtime.createChatCompletion({messages,stream:true,abortSignal:signal,max_tokens:384,temperature:0.35,onData:chunk=>{
+ await runtime.createChatCompletion({messages:request.messages,stream:true,abortSignal:signal,max_tokens:request.maxTokens,temperature:0.35,onData:chunk=>{
   out+=chunk.choices?.[0]?.delta?.content||''
   if(!signal.aborted)write(out)
  }})

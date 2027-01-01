@@ -95,3 +95,10 @@ assert.match((await vault.api('/page/'+id+'/1')).text,/தமிழ்/)
 await assert.rejects(vault.api('/library',{method:'PUT',body:note}))
 await vault.api('/library/'+id,{method:'DELETE'})
 console.log('PASS offline Markdown, Tamil, duplicate and delete')
+$('profile').value='extended'
+$('profile').dispatchEvent(new window.Event('change'))
+assert.match($('profileInfo').textContent,/6144/)
+$('profile').value='light'
+$('profile').dispatchEvent(new window.Event('change'))
+assert.equal($('useGpu').disabled,true)
+console.log('PASS model settings DOM')

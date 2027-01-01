@@ -116,3 +116,23 @@ body,button,input,select,#ask textarea,article,.thread button:first-child{font-f
 @media(max-width:740px){header{gap:4px}#lock{margin:0}#reset{display:none}#checkCache{padding:6px;font-size:11px}}
 @media(max-width:465px){#checkCache b{font-size:0}#checkCache b:after{content:"Offline";font-size:11px}#checkCache i{display:none}#lock{font-size:0;gap:0}#lock svg{display:block}header{padding:0 7px}#menu{padding:5px}}
 @media(max-width:359px){#checkCache{padding:3px}#lock{padding:3px;border:none}nav button{font-size:11px}}
+#performance{background:#121212;width:min(480px,95%);padding:24px;color:white;border-color:#393939}
+#performance h2{margin:0 0 10px;letter-spacing:-.5px}
+#performance h3{margin:18px 0 10px;color:#bbb;font-size:11px}
+#exitPerformance{float:right;font-size:21px;padding:0 9px}
+#performance p,#performance small{font-size:13px;line-height:1.6;color:#bbb}
+#performance hr{border:0;border-top:1px solid #333;margin:18px 0}
+#profile{margin-left:10px;max-width:100%;background:#252525}
+#gpuRow{display:flex;align-items:center;gap:10px;margin:12px 0 4px}
+#useGpu{accent-color:white;margin:0;width:16px;height:16px}
+#tune{padding:6px;color:#ddd}
+#performance .meters{font-size:13px}
+#performance #speedResult{color:#eee}
+@media(max-width:520px){
+ #ask:has(#choose:not([hidden])) #mic,#ask:has(#choose:not([hidden])) #language{display:none}
+ #ask:has(#choose:not([hidden])) #send{margin-left:auto}
+ #ask:has(#choose:not([hidden])) #engine{max-width:96px}
+ #ask:has(#choose:not([hidden])) #modelbar{flex-wrap:wrap}
+ #ask #modelbar{gap:2px}
+ #performance{padding:17px}
+}
