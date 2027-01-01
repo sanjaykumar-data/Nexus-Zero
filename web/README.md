@@ -65,3 +65,11 @@ Select Offline chat without adding a PDF. Modes keep separate context. Switching
 * Browser AI appears only when the built-in language model reports that it is already available. Browser AI and GGUF receive up to four earlier turns, without PDF contents. Stop cancels generation where the engine supports cancellation.
 
 From web/, npm install then npm run build runs model, storage, chat, simulated cache, DOM and simulated IndexedDB checks before deployment. For GitHub deployment use web as the project root. Tests with simulated browser APIs do not establish performance on a specific device.
+
+## Version 4.1 — search performance
+
+A module worker builds an inverted index after multi-page import. The first query after restoration may have to build the index. For low-memory devices the worker reuses at most 16 documents or 2.4 million text characters. Documents over 1.5 million characters use a scan. Removing a file or unlocking a vault clears the search worker. Vault decryption and worker messages add time outside ranking. The displayed search timing includes retrieval and scoring up to the start of rendering. No timing is transmitted.
+
+Reproduce the Node search benchmark with node benchmark.mjs dev-v1.1.json. Treat the first 400 held-out paragraphs as pages, run 20 distinct questions and compare stdout across revisions. Timing goes to stderr, with the first request separated from the median of the remaining 19. For the earlier baseline copy benchmark.mjs into web/ at commit 9215af566fb9ba9baf6494e2044ebbe34a1c7626. This isolates the ranking code. It excludes rendering, network, browser storage and model generation.
+
+Nexus Lite also handles mean, median, sum and follow-up arithmetic. Try “சராசரி 10 20 30” then “ans * 2”.

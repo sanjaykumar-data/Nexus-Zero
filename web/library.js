@@ -1,5 +1,5 @@
 import {LocalLanguageModel} from './language.js'
-import {research} from './evidence.js'
+import {runSearch,clearSearch} from './search-instance.js'
 import {derive,seal,unseal} from './vault.js'
 let key=null
 const temporary=new Map()
@@ -30,10 +30,18 @@ export async function unlock(password,create){
   const check=await seal(candidate,'vault','Nexus Zero')
   await transaction('readwrite',s=>s.add({...check,salt}),secure)
  }
+ clearSearch()
  key=candidate
  temporary.clear()
 }
 async function list(scope){
+ if(scope){
+  if(!/^[0-9a-f]{64}$/.test(scope))return []
+  const mode=key
+  const record=mode?await transaction('readonly',s=>s.get(scope),secure):temporary.get(scope)||await transaction('readonly',s=>s.get(scope))
+  if(!record)return []
+  return [mode?await unseal(mode,record):record]
+ }
  if(!key)return [...temporary.values(),...await transaction('readonly',s=>s.getAll())]
  const records=await transaction('readonly',s=>s.getAll(),secure)
  return Promise.all(records.filter(r=>r.id!=='vault'&&(!scope||r.id===scope)).map(r=>unseal(key,r)))
@@ -60,9 +68,14 @@ async function index(file){
   if(!pages.some(Boolean))throw Error('No text found. Use OCR first.')
   if(current!==key)throw Error('Storage changed. Add this file again.')
   const doc={id,name:file.name,pages,time:Date.now()}
-  if(!key){temporary.set(id,doc);return id}
-  const encrypted=await seal(key,id,doc)
-  return transaction('readwrite',s=>s.add(encrypted),secure)
+  if(!key)temporary.set(id,doc)
+  else{
+   const encrypted=await seal(key,id,doc)
+   await transaction('readwrite',s=>s.add(encrypted),secure)
+  }
+  if(doc.pages.length>1)runSearch([doc],null).catch(()=>{})
+  return id
+
 }
 
 export async function api(url,options={}){
@@ -71,6 +84,7 @@ export async function api(url,options={}){
   if(options.method==='DELETE'){
     const id=pathname.split('/')[2]
     if(!/^[a-f0-9]{64}$/.test(id))throw Error('Invalid document.')
+    clearSearch()
     if(!key&&temporary.delete(id))return
     return transaction('readwrite',s=>s.delete(id),key?secure:legacy)
   }
@@ -84,7 +98,7 @@ export async function api(url,options={}){
   }
   const scope=p.get('doc')
   const docs=await list(scope)
-  if(pathname==='/library')return {docs:docs.sort((a,b)=>b.time-a.time).map(d=>({...d,pages:d.pages.length}))}
+  if(pathname==='/library')return {docs:docs.sort((a,b)=>b.time-a.time).map(({id,name,pages,time})=>({id,name,pages:pages.length,time}))}
   const q=p.get('q')
   if(pathname==='/complete'){
     const lm=new LocalLanguageModel()
@@ -95,5 +109,5 @@ export async function api(url,options={}){
     }
     return {completion:lm.generate(q)}
   }
-  return research(docs.filter(d=>!scope||scope===d.id),q)
+  return runSearch(docs.filter(d=>!scope||scope===d.id),q)
 }

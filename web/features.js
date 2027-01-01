@@ -15,8 +15,8 @@ export function query(q){
  const numeric=/how (many|much|long)|when|percent|year|cost|price|fee|date|capacity|efficiency|temperature|rate|amount|எவ்வளவு|எப்போது|தேதி|கட்டணம்|திறன்/i.test(q)
  return {keys,numeric,raw:q}
 }
-export function features({keys,numeric},sentence){
- const s=terms(sentence), matches=keys.filter(w=>s.includes(w))
+export function features({keys,numeric},sentence,s=terms(sentence)){
+ const matches=keys.filter(w=>s.includes(w))
  const n=matches.length, indexes=matches.map(k=>s.indexOf(k))
  const adjacent=indexes.filter((i,j)=>j&&i===indexes[j-1]+1).length
  const value=/\d/.test(sentence)
@@ -27,8 +27,7 @@ export function features({keys,numeric},sentence){
    Number(s.length<=1),Number(value)]
 }
 
-export function neuralFeatures(spec,body,base){
- const words=terms(body)
+export function neuralFeatures(spec,body,base,words=terms(body)){
  const q=spec.raw.toLowerCase()
  const years=/\b(?:1[0-9]{3}|20\d\d)\b/.test(body)
  const capitals=body.match(/\b[A-Z][a-z]+/g)||[]

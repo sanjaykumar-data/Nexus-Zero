@@ -7,15 +7,26 @@ const samples=topics.flatMap(([patterns],intent)=>patterns.split('|').map(text=>
 const freq=new Map()
 for(const {x} of samples)for(const k of x)freq.set(k,(freq.get(k)||0)+1)
 const weight=k=>1+Math.log((1+samples.length)/(1+(freq.get(k)||0)))
+const size=a=>[...a].reduce((s,w)=>s+weight(w)**2,0)
+const lookup=new Map()
+for(const sample of samples){
+ sample.norm=size(sample.x)
+ for(const token of sample.x){
+  if(!lookup.has(token))lookup.set(token,[])
+  lookup.get(token).push(sample)
+ }
+}
 function intentOf(text){
  const x=new Set(keys(text))
  let winner=-1,score=0
  if(!x.size)return -1
- const size=a=>[...a].reduce((s,w)=>s+weight(w)**2,0)
- for(const r of samples){
-  const overlap=new Set([...x].filter(w=>r.x.has(w)))
-  const cosine=size(overlap)/Math.sqrt(size(x)*size(r.x))
-  if(cosine>score){score=cosine;winner=r.intent}
+ const norm=size(x),matches=new Map()
+ for(const token of x)for(const row of lookup.get(token)||[]){
+  matches.set(row,(matches.get(row)||0)+weight(token)**2)
+ }
+ for(const [row,overlap] of matches){
+  const cosine=overlap/Math.sqrt(norm*row.norm)
+  if(cosine>score){score=cosine;winner=row.intent}
  }
  return score>=.67?winner:-1
 }
@@ -31,17 +42,31 @@ export function localAnswer(text,history=[]){
  const tamil=ta(text)
  const q=text.trim()
  const last=history.at(-1)
- const match=q.match(/^([+-]?\d+(?:\.\d+)?)\s*(\+|-|\*|×|x|\/|÷|% of)\s*([+-]?\d+(?:\.\d+)?)\s*=?$/i)
+ const stats=q.match(/^(mean|average|median|sum|சராசரி|மத்திய மதிப்பு|கூட்டுத்தொகை)\s*[:：]?\s+([-+.\d,\s]+)$/i)
+ if(stats){
+  const values=stats[2].trim().split(/[,\s]+/).map(Number)
+  if(values.every(Number.isFinite)){
+   const n=values.length,kind=stats[1].toLowerCase()
+   values.sort((a,b)=>a-b)
+   const total=values.reduce((a,b)=>a+b,0)
+   const result=['sum','கூட்டுத்தொகை'].includes(kind)?total:['median','மத்திய மதிப்பு'].includes(kind)?(values[(n-1)>>1]+values[n>>1])/2:total/n
+   if(Number.isFinite(result))return {text:kind+' = '+Number(result.toPrecision(12)),number:result}
+  }
+ }
+ const calc=q.replace(/^(?:calculate|கணக்கிடு)\s*:?\s*/i,'').replace(/₹|ரூபாய்/g,'').trim().replace(/^ans\b/i,m=>Number.isFinite(last?.number)?String(last.number):m)
+ const match=calc.match(/^([+-]?\d+(?:\.\d+)?)\s*(\+|-|\*|×|x|\/|÷|% of)\s*([+-]?\d+(?:\.\d+)?)\s*=?$/i)
  if(match){
   const [,l,op,r]=match,a=Number(l),b=Number(r)
   const result=({'+':a+b,'-':a-b,'*':a*b,'×':a*b,x:a*b,'/':a/b,'÷':a/b,'% of':a*b/100})[op.toLowerCase()]
-  return {text:Number.isFinite(result)?q.replace(/=$/,'')+' = '+Number(result.toPrecision(12)):'Cannot calculate this value.'}
+  return {number:result,text:Number.isFinite(result)?calc.replace(/=$/,'')+' = '+Number(result.toPrecision(12)):'Cannot calculate this value.'}
  }
  const body=q.match(/^(?:summarize|summarise|சுருக்கம்)\s*[:：]\s*([\s\S]+)/i)
  if(body)return {text:summarize(body[1])}
  const example=/^(?:(?:show|give) (?:me )?(?:an? )?)?example[s]?|^(?:உதாரணம்|எடுத்துக்காட்டு)/i.test(q)
  const repeat=/^(?:in tamil|in english|தமிழில்|ஆங்கிலத்தில்|explain in tamil|explain in english)/i.test(q)
- const intent=example||repeat?last?.intent:intentOf(q)
+ const topic=q.replace(/^(?:in tamil|in english|தமிழில்|ஆங்கிலத்தில்|explain in tamil|explain in english)\s+/i,'').replace(/\s+(?:in tamil|in english|தமிழில்|ஆங்கிலத்தில்)$/i,'')
+ const detected=intentOf(topic)
+ const intent=detected>=0?detected:(example||repeat?last?.intent:-1)
  if(intent==null||intent<0)return {text:tamil?'இது என் உள்ளமைந்த பாடங்களில் இல்லை. Python, SQL அல்லது இயந்திரக் கற்றல் பற்றிக் கேட்கலாம். மற்ற கேள்விகளுக்கு உள்ளூர் GGUF மாதிரியைத் தேர்வு செய்யவும்.':'I can explain Python, SQL, machine learning and a few related topics, calculate or summarize pasted text. Select a local GGUF model for open-ended chat.'}
  const useTamil=/in tamil|தமிழில்/i.test(q)||(!/in english|ஆங்கிலத்தில்/i.test(q)&&(tamil||example&&last?.tamil))
  return {text:topics[intent][(example?3:1)+(useTamil?1:0)],intent,tamil:useTamil}

@@ -1,17 +1,55 @@
 import {rankWeights} from './rank.js'
 import net from './neural.js'
+// Fixed-size scratch buffers avoid allocating arrays for every candidate.
+const layers=net.layers.map(({w,b})=>({w:w.map(row=>Float64Array.from(row)),b:Float64Array.from(b),out:new Float64Array(b.length)}))
 export function logit(inputs){
  let a=inputs
- for(const [i,{w,b}] of net.layers.entries()){
-   a=b.map((bias,j)=>{
-     const z=a.reduce((sum,x,k)=>sum+x*w[k][j],bias)
-     return i===net.layers.length-1?z:Math.max(0,z)
-   })
+ for(let layer=0;layer<layers.length;layer++){
+  const {w,b,out}=layers[layer]
+  out.set(b)
+  for(let k=0;k<a.length;k++){
+   const row=w[k],x=a[k]
+   if(!x)continue
+   for(let j=0;j<out.length;j++)out[j]+=x*row[j]
+  }
+  if(layer<layers.length-1)for(let j=0;j<out.length;j++)if(out[j]<0)out[j]=0
+  a=out
  }
  return a[0]
 }
 import model from './weights.js'
-import {query,features,neuralFeatures} from './features.js'
+import {query,features,neuralFeatures,terms} from './features.js'
+
+// Indexed documents are immutable. Keep indices in RAM only while their pages are reachable.
+let indexes=new WeakMap()
+export function clearIndexes(){indexes=new WeakMap()}
+function* candidates(pages,keys){
+ let postings=indexes.get(pages)
+ if(postings){
+  const found=new Set()
+  for(const term of keys)for(const row of postings.get(term)||[])found.add(row)
+  yield* [...found].sort((a,b)=>a.order-b.order)
+  return
+ }
+ const cache=pages.length>1&&pages.reduce((total,p)=>total+p.length,0)<=1500000
+ const wanted=new Set(keys)
+ postings=new Map()
+ let order=0
+ for(let i=0;i<pages.length;i++){
+  for(const line of pages[i].split(/(?<=[.!?।])\s+|\n+/u)){
+   for(const body of line.match(/.{1,650}(?:\s|$)|.{1,650}/gu)||[]){
+    const words=terms(body),row={i,body,words,order:order++}
+    if(cache)for(const term of words){
+     let list=postings.get(term)
+     if(!list)postings.set(term,list=[])
+     list.push(row)
+    }
+    if(words.some(w=>wanted.has(w)))yield row
+   }
+  }
+ }
+ if(cache)indexes.set(pages,postings)
+}
 
 export function evaluate(docs,q){
  const phrase=q.trim().match(/^[“"]([^"”]+)[”"]$/u)?.[1]||
@@ -34,14 +72,14 @@ export function evaluate(docs,q){
  const spec=query(q)
  if(!spec.keys.length)throw Error('Include a topic, name or number.')
  const best=[]
- for(const doc of docs)doc.pages.forEach((page,i)=>{
+ for(const doc of docs){
    let top
-   for(const body of page.split(/(?<=[.!?।])\s+|\n+/u).flatMap(line=>line.match(/.{1,650}(?:\s|$)|.{1,650}/gu)||[])){
-     const x=features(spec,body)
-     if(!x[0])continue
+   for(const {i,body,words} of candidates(doc.pages,spec.keys)){
+     if(top&&top.page!==i+1){best.push(top);top=null}
+     const x=features(spec,body,words)
      const prior=x.reduce((z,f,j)=>z+f*model.weights[j],model.bias)
      const tamil=/[\u0b80-\u0bff]/u.test(q+body)
-     const vector=neuralFeatures(spec,body,x)
+     const vector=neuralFeatures(spec,body,x,words)
      const relevance=vector.reduce((z,v,j)=>z+v*rankWeights[j],0)
      const raw=tamil?prior:logit(vector)
      const score=raw+(tamil?0.35:0)*relevance
@@ -50,7 +88,7 @@ export function evaluate(docs,q){
        accepted}
    }
    if(top)best.push(top)
- })
+ }
  best.sort((a,b)=>Number(b.accepted)-Number(a.accepted)||(b.score+0.10*b.relevance)-(a.score+0.10*a.relevance))
  const hits=best.slice(0,5)
  const first=hits[0]
@@ -97,4 +135,13 @@ export function research(docs,q){
   }
  }
  return {hits,label:'KEY PASSAGES',answer:hits.map((h,i)=>h.body+' ['+(i+1)+']').join('\n\n')||'No suitable sentences found.'}
+}
+
+export function preindex(docs){
+ for(const {pages} of docs){
+  if(pages.length>1&&!indexes.has(pages)&&pages.reduce((n,p)=>n+p.length,0)<=1500000){
+   // Exhaust the generator to build postings without ranking any sentences.
+   for(const _ of candidates(pages,[])){}
+  }
+ }
 }

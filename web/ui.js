@@ -103,6 +103,7 @@ $('ask').onsubmit=async e=>{
    }
    return
   }
+  const started=performance.now()
   const result=await api('/search?'+new URLSearchParams({q,doc:$('scope').value}))
   if(version!==revision)return
   $('hero').hidden=true
@@ -112,6 +113,7 @@ $('ask').onsubmit=async e=>{
    if(result.quoted)line.className='quote'
    a.append(node('small',result.label||(result.quoted?'NEXUS EVIDENCE 4 · DIRECT QUOTE':'NEXUS EVIDENCE 4')),line,speaker(result.answer))
   }
+  a.append(node('small',Math.round(performance.now()-started)+' ms · '))
   a.append(node('small',result.hits.length?'SOURCE PASSAGES':'No matches. Try another keyword or broaden your search.'))
   result.hits.forEach((h,i)=>{
    let b=node('button','['+(i+1)+']  '+h.name+'  ·  Page '+h.page+'  ↗')
