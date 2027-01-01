@@ -9,7 +9,27 @@ globalThis.addEventListener=window.addEventListener.bind(window)
 window.HTMLElement.prototype.scrollIntoView=()=>{}
 await import('./ui.js')
 const $=id=>document.getElementById(id)
+assert.equal($('general').getAttribute('aria-pressed'),'true')
+async function greet(input,method,expected){
+ $('query').value=input
+ if(method==='key')$('query').dispatchEvent(new window.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))
+ else $('send').click()
+ await new Promise(resolve=>setTimeout(resolve,5))
+ assert.match($('chat').lastChild.textContent,expected)
+ assert.equal($('query').value,'')
+ assert.equal($('send').disabled,false)
+}
+await greet('Hi','key',/Hi!/)
+await greet('வணக்கம்','click',/வணக்கம்!/)
+$('pdfmode').click()
+await greet('hai 👋','click',/Hi!/)
+$('pdfmode').click()
+await greet('What is Python?','key',/programming/)
+$('query').value='Hi'
+$('pdfmode').click()
+assert.equal($('query').value,'Hi')
 $('general').click()
+
 assert.equal($('modelbar').hidden,false)
 async function send(q){
  $('query').value=q

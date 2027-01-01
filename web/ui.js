@@ -4,7 +4,7 @@ const statusText=t=>$('status').textContent=t
 const node=(tag,t)=>{let n=document.createElement(tag);n.textContent=t;return n}
 let docs=[],revision=0
 import {api} from './library.js'
-import {reply,loadFile,unload} from './assistant.js'
+import {reply,loadFile,unload,greeting} from './assistant.js'
 let general=false, history=[],running
 function halt(){
  running?.abort()
@@ -71,16 +71,21 @@ document.ondrop=e=>{e.preventDefault();$('ask').classList.remove('drag');upload(
 $('ask').onsubmit=async e=>{
  e.preventDefault()
  if(!$('query').value.trim())return
- if(!general&&!docs.length){statusText('Add a PDF to start searching.');return}
- if($('send').disabled||running)return; const q=$('query').value.trim(),version=++revision
+ if($('send').disabled||running)return
+ const q=$('query').value.trim()
+ if(!general&&(!docs.length||greeting(q))){
+  $('engine').value='lite'
+  switchMode(true,true)
+ }
+ const version=++revision
  $('send').disabled=true;statusText('Searching on this device…')
  try{
   if(general){
-   const engine=$('engine').value
+   const engine=greeting(q)?'lite':$('engine').value
    const control=new AbortController()
    running=control
    const a=node('article',''),response=node('p','…')
-   const label=$('engine').selectedOptions[0].textContent
+   const label=engine==='lite'?'Nexus Lite':$('engine').selectedOptions[0].textContent
    a.append(node('h2',q),node('small',label),response)
    $('hero').hidden=true;$('chat').append(a);a.scrollIntoView()
    $('stop').hidden=false;$('engine').disabled=$('choose').disabled=true
@@ -93,7 +98,8 @@ $('ask').onsubmit=async e=>{
     const copy=node('button','Copy')
     copy.onclick=async()=>{try{await navigator.clipboard.writeText(result.text);statusText('Copied')}catch{statusText('Select the text to copy it.')}}
     a.append(speaker(result.text),copy)
-    $('query').value='';statusText('');$('query').focus()
+    if($('query').value.trim()===q)$('query').value=''
+    statusText('');$('query').focus()
    }catch(e){
     response.textContent=control.signal.aborted?'Stopped':'Could not answer. '+e.message
    }finally{
@@ -124,17 +130,26 @@ $('ask').onsubmit=async e=>{
     }catch(e){statusText(e.message)}
    };a.append(b)
   })
-  $('chat').append(a);a.scrollIntoView();$('query').value='';statusText('')
+  $('chat').append(a);a.scrollIntoView();if($('query').value.trim()===q)$('query').value='';statusText('')
  }catch(e){if(version===revision)statusText(e.message)}
  finally{if(version===revision)$('send').disabled=false}
 }
-refresh().catch(e=>statusText(e.message))
+switchMode(true)
+refresh().catch(()=>statusText('PDF storage unavailable. Offline chat is still available.'))
 
 $('dismiss').onclick=()=>$('reader').close()
 if('serviceWorker' in navigator){
  const label=$('offline')
  label.textContent='Saving offline…'
- navigator.serviceWorker.register('/sw.js').then(async reg=>{
+ const startedControlled=!!navigator.serviceWorker.controller
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(startedControlled){
+   $('update').textContent='Reload update'
+   $('update').onclick=()=>{if(confirm('Reload to update? Temporary PDFs and chat in this tab will close.'))location.reload()}
+   statusText('New version ready. Use Reload update when finished.')
+  }
+ })
+ navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(async reg=>{
    const pending=reg.installing
    if(pending)pending.addEventListener('statechange',()=>{
      if(pending.state==='redundant')label.textContent='Cache failed'
@@ -144,11 +159,19 @@ if('serviceWorker' in navigator){
  }).catch(()=>label.textContent='Cache failed')
 }
 
-function switchMode(chat){
+function switchMode(chat,keep=false){
  if(chat===general)return; document.getElementById('pdfTools').hidden=chat
- reset(); general=chat
+ const draft=$('query').value
+ if(!keep)reset()
+ else {history=[];halt()}
+ general=chat
+ $('query').value=draft
+ $('send').setAttribute('aria-label',chat?'Send message':'Search')
+ $('query').setAttribute('aria-label',chat?'Message':'Question')
  $('pdfmode').classList.toggle('active',!chat)
  $('general').classList.toggle('active',chat)
+ $('general').setAttribute('aria-pressed',String(chat))
+ $('pdfmode').setAttribute('aria-pressed',String(!chat))
  $('scope').hidden=$('plus').hidden=chat
  $('modelbar').hidden=!chat;$('query').maxLength=chat?3000:500
  $('query').placeholder=chat?'Message your offline assistant…':'Ask a question in English or Tamil…'
@@ -263,8 +286,8 @@ $('unlock').onsubmit=async e=>{
 }
 
 $('query').onkeydown=e=>{
- if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.pointerType!=='touch'){
-  e.preventDefault();$('ask').requestSubmit()
+ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){
+  e.preventDefault();if(!$('send').disabled)$('send').click()
  }
 }
 $('summary').onclick=()=>{

@@ -38,9 +38,14 @@ function summarize(text){
  const score=row=>row.reduce((n,k)=>n+counts.get(k),0)/Math.sqrt(1+row.length)
  return sentences.map((s,i)=>({s,i,score:score(terms[i])})).sort((a,b)=>b.score-a.score).slice(0,Math.min(3,Math.max(1,Math.ceil(sentences.length/3)))).sort((a,b)=>a.i-b.i).map(r=>r.s).join(' ')
 }
+export function greeting(text){
+ const value=text.normalize('NFC').trim().replace(/[\s!?.👋🙂😊🙏\uFE0F]+$/gu,'')
+ return /^(?:hi+|hai+|he+y+|hello+|vanakkam|வணக்கம்|ஹாய்|ஹை|ஹலோ|ஹலோ)(?:\s+(?:nexus(?: zero)?|there|bro))?$/iu.test(value)
+}
 export function localAnswer(text,history=[]){
  const tamil=ta(text)
  const q=text.trim()
+ if(greeting(q))return {text:tamil||/^vanakkam/i.test(q)?'வணக்கம்! நான் Nexus Zero. இன்று என்ன உதவி வேண்டும்?':'Hi! I’m Nexus Zero. What would you like to learn today?'}
  const last=history.at(-1)
  const stats=q.match(/^(mean|average|median|sum|சராசரி|மத்திய மதிப்பு|கூட்டுத்தொகை)\s*[:：]?\s+([-+.\d,\s]+)$/i)
  if(stats){

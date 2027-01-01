@@ -39,7 +39,7 @@ async function api(url,options={}){
  if(!r.ok)throw Error(data.detail||'Request failed')
  return data
 }
-let turns=[],general=false
+let turns=[],general=false,firstLoad=true,canChat=false
 function reset(){
  turns=[]
 
@@ -56,7 +56,7 @@ function render(){
   let row=node('div',''),b=node('button',d.name),del=node('button','×')
   row.className='row';b.title=d.name+' · '+d.pages+' pages'
   if($('scope').value===d.id)b.className='active'
-  b.onclick=()=>{$('scope').value=d.id;render();$('side').classList.remove('open');$('query').focus()}
+  b.onclick=()=>{setMode(false);$('scope').value=d.id;render();$('side').classList.remove('open');$('query').focus()}
   del.setAttribute('aria-label','Remove '+d.name)
   del.onclick=async()=>{if(confirm('Remove '+d.name+' and clear this conversation?')){
    try{await api('/library/'+d.id,{method:'DELETE'});reset();await refresh()}catch(e){statusText(e.message)}
@@ -66,17 +66,20 @@ function render(){
 }
 async function refresh(){
  const data=await api('/library');docs=data.docs
- $('tabs').hidden=!data.model; $('mode').hidden=general||!data.model; $('ai').checked=!!data.model; $('mode').title=data.model
+ canChat=!!data.model; $('tabs').hidden=!data.model; $('mode').hidden=general||!data.model; $('ai').checked=!!data.model; $('mode').title=data.model
  let old=$('scope').value
  $('scope').replaceChildren(new Option('All documents',''),...docs.map(d=>new Option(d.name,d.id)))
  if(docs.some(d=>d.id===old))$('scope').value=old
  render()
+ if(firstLoad&&canChat)setMode(true)
+ firstLoad=false
 }
 for(let id of ['add','drop','plus'])$(id).onclick=()=>$('pick').click()
 $('menu').onclick=()=>$('side').classList.add('open')
 $('close').onclick=()=>$('side').classList.remove('open')
 $('scope').onchange=render;$('reset').onclick=reset
 async function upload(files){
+ setMode(false)
  $('side').classList.remove('open')
  let errors=[]
  for(let f of files){
@@ -92,7 +95,7 @@ document.ondragleave=()=>$('ask').classList.remove('drag')
 document.ondrop=e=>{e.preventDefault();$('ask').classList.remove('drag');upload([...e.dataTransfer.files])}
 function setMode(chat){
  if(general===chat)return
- reset();general=chat;render()
+ const draft=$('query').value;reset();general=chat;render();$('query').value=draft
  $('evidence').classList.toggle('active',!chat);$('general').classList.toggle('active',chat)
  $('mode').hidden=$('scope').hidden=$('plus').hidden=chat
  $('query').placeholder=chat?'Ask Qwen a question…':'Ask about your documents…'
@@ -107,7 +110,20 @@ $('general').onclick=()=>setMode(true)
 $('evidence').onclick=()=>setMode(false)
 $('ask').onsubmit=async e=>{
  e.preventDefault()
- if($('send').disabled)return; if(!general&&!docs.length){statusText('Add a PDF to start searching.');return}
+ if($('send').disabled)return
+ const input=$('query').value.trim()
+ if(/^(hi+|hello+|hey+|hai+|vanakkam|வணக்கம்|ஹாய்|ஹலோ|ஹை)[.!? 👋🙏]*$/iu.test(input)){
+  const a=node('article','')
+  const tamil=/[஀-௿]|vanakkam/i.test(input)
+  const answer=tamil?'வணக்கம்! நான் Nexus Zero.':'Hi! I’m Nexus Zero.'
+  const help=canChat?(tamil?' என்ன உதவி வேண்டும்?':' How can I help?'):(tamil?' PDF சேர்க்கவும் அல்லது உரையாடலுக்கு start-ai.bat திறக்கவும்.':' Add a PDF to search or open start-ai.bat for local chat.')
+  a.append(node('h2',input),node('p',answer+help));$('hero').hidden=true;$('chat').append(a);a.scrollIntoView()
+  $('query').value='';statusText('');return
+ }
+ if(!general&&!docs.length){
+  if(canChat)setMode(true)
+  else{statusText('Add a PDF or open start-ai.bat for chat.');return}
+ }
  const q=$('query').value.trim();if(!q)return;const version=++revision
  $('send').disabled=true;statusText(general||$('ai').checked?'Generating locally… Please keep Ollama running.':'Searching…')
  try{

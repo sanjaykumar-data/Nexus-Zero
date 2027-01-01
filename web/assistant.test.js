@@ -23,3 +23,6 @@ assert.match(localAnswer('median 4 1 8 3').text,/3.5$/)
 assert.match(localAnswer('₹100 - ₹25').text,/75$/)
 assert.match(localAnswer('ans * 3',[localAnswer('2 + 6')]).text,/24$/)
 assert.match(localAnswer('explain python in tamil').text,/நிரலாக்க/)
+
+for(const message of ['Hi','hi!','Hii','Hai','Hello 👋','Hey Nexus Zero'])assert.match(localAnswer(message).text,/Hi!/)
+for(const message of ['ஹாய்','வணக்கம்','ஹலோ','vanakkam'])assert.match(localAnswer(message).text,/வணக்கம்!/)
