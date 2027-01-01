@@ -21,7 +21,7 @@ function reset(){
  history=[]
 
  revision++;$('chat').replaceChildren();$('hero').hidden=false;$('send').disabled=false
- $('query').value='';$('source').textContent=$('body').textContent='';statusText('')
+ $('query').value='';resizeComposer();$('source').textContent=$('body').textContent='';statusText('')
 }
 function render(){
  $('files').replaceChildren();$('count').textContent='LIBRARY  /  '+docs.length
@@ -50,7 +50,19 @@ async function refresh(){
  render()
 }
 for(let id of ['add','drop','plus'])$(id).onclick=()=>$('pick').click()
-$('menu').onclick=()=>$('side').classList.add('open')
+$('menu').onclick=()=>{
+ if(window.matchMedia('(max-width:740px)').matches)$('side').classList.toggle('open')
+ else document.body.classList.toggle('fold')
+}
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape')$('side').classList.remove('open')
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!document.querySelector('dialog[open]')){
+  e.preventDefault();document.body.classList.remove('fold');$('side').classList.add('open');$('filter').focus()
+ }
+})
+document.addEventListener('click',e=>{
+ if(!e.target.closest('#side,#menu'))$('side').classList.remove('open')
+})
 $('close').onclick=()=>$('side').classList.remove('open')
 $('scope').onchange=render;$('reset').onclick=reset
 $('sample').onclick=async()=>{
@@ -102,11 +114,11 @@ $('ask').onsubmit=async e=>{
     if(version!==revision||control.signal.aborted){response.textContent='Stopped';return}
     history.push({...result,q})
     response.textContent=result.text
-    const copy=node('button','Copy')
-    copy.onclick=async()=>{try{await navigator.clipboard.writeText(result.text);statusText('Copied')}catch{statusText('Select the text to copy it.')}}
-    a.append(speaker(result.text),copy)
+    addActions(a,result)
+    a.append(speaker(result.text))
+    reuse(a,q,result.text)
     if($('query').value.trim()===q)$('query').value=''
-    statusText('');$('query').focus()
+    resizeComposer();statusText('');$('query').focus()
     if(!$('temporary').checked){
      try{
       thread??=crypto.randomUUID()
@@ -181,6 +193,7 @@ function switchMode(chat,keep=false){
  const draft=$('query').value
  if(!keep)reset()
  else {history=[];thread=null;saved=0;halt()}
+ $('starters').hidden=!chat
  general=chat
  $('mem').hidden=!chat||!privateMode
  chatNotice()
@@ -193,14 +206,15 @@ function switchMode(chat,keep=false){
  $('pdfmode').setAttribute('aria-pressed',String(!chat))
  $('scope').hidden=$('plus').hidden=chat
  $('modelbar').hidden=!chat;$('query').maxLength=chat?3000:500
- $('query').placeholder=chat?'Message your offline assistant…':'Ask a question in English or Tamil…'
+ $('query').placeholder=chat?'Message Nexus Zero…':'Ask a question in English or Tamil…'
  render()
  if(chat)describe()
 }
 function describe(){
  const mode=$('engine').value
- $('title').textContent=mode==='lite'?'What would you like to learn?':'Offline chat'
- $('intro').textContent=mode==='lite'?'Try “Python உதாரணத்துடன் விளக்கு”, “Quiz me on SQL” or “2x + 5 = 17”. Reply A, B or C to a quiz.':mode==='file'?'Choose a trusted GGUF chat file under 1.8 GB. It stays on this device for this tab.':'Uses the language model already installed by your browser.'
+ $('starters').hidden=mode!=='lite'
+ $('title').textContent=mode==='lite'?'How can I help?':'Offline chat'
+ $('intro').textContent=mode==='lite'?'Ask in English, தமிழ் or Tanglish. Your chat stays on this device.':mode==='file'?'Choose a trusted GGUF chat file under 1.8 GB. It stays on this device for this tab.':'Uses the language model already installed by your browser.'
  $('choose').hidden=mode!=='file'
 }
 $('pdfmode').onclick=()=>switchMode(false)
@@ -324,6 +338,7 @@ $('compare').onclick=()=>{
 }
 
 $('query').addEventListener('input',()=>{
+ resizeComposer()
  const suggestion=general&&$('engine').value==='lite'?predict($('query').value):''
  $('hint').hidden=!suggestion
  $('hint').textContent=suggestion
@@ -366,12 +381,29 @@ async function refreshChats(){
  try{
   const items=await threads()
   if(current!==listVersion)return
-  const box=$('threads');box.replaceChildren()
+  const box=$('threads'),fragment=document.createDocumentFragment()
   const filter=$('filter').value.trim().toLowerCase()
+  const today=new Date(),yesterday=new Date()
+  yesterday.setDate(today.getDate()-1)
+  let previous=''
   for(const item of items){
-   if(!item.title.toLowerCase().includes(filter))continue
+   let hit=-1
+   if(!item.title.toLowerCase().includes(filter)){
+    if(filter.length<2)continue
+    const turns=await readThread(item.id)
+    if(current!==listVersion)return
+    hit=turns.findIndex(t=>(t.q+' '+t.text).toLowerCase().includes(filter))
+    if(hit<0)continue
+   }
+   const date=new Date(item.time).toDateString()
+   const group=date===today.toDateString()?'Today':date===yesterday.toDateString()?'Yesterday':'Earlier'
+   if(previous!==group){
+    const heading=node('div',group);heading.className='period'
+    fragment.append(heading);previous=group
+   }
    const row=node('div',''),open=node('button',item.title),del=node('button','×')
    row.className='thread'+(item.id===thread?' selected':'')
+   if(hit>=0)open.append(node('small',' · Message '+(hit+1)))
    open.title=item.title+' · '+new Date(item.time).toLocaleString()
    del.setAttribute('aria-label','Delete chat '+item.title)
    open.onclick=async()=>{
@@ -387,9 +419,14 @@ async function refreshChats(){
      for(const turn of turns){
       const a=node('article','')
       a.append(node('h2',turn.q),node('small',turn.source||'Saved chat'),node('p',turn.text),speaker(turn.text))
+      addActions(a,turn)
+      reuse(a,turn.q,turn.text)
       $('chat').append(a)
      }
-     $('side').classList.remove('open');$('chat').lastChild.scrollIntoView()
+     $('side').classList.remove('open')
+     const target=hit>=0?$('chat').children[hit]:$('chat').lastChild
+     target?.scrollIntoView({block:'center'})
+     if(hit>=0)target?.classList.add('matched')
      $('query').focus();refreshChats()
     }catch{statusText('Could not open this chat.')}
    }
@@ -398,8 +435,9 @@ async function refreshChats(){
     try{await deleteThread(item.id);if(thread===item.id)reset();await refreshChats()}
     catch{statusText('Could not delete this chat.')}
    }
-   row.append(open,del);box.append(row)
+   row.append(open,del);fragment.append(row)
   }
+  box.replaceChildren(fragment)
   if(!box.children.length)box.append(node('small',filter?'No matching chats':'No saved conversations'))
  }catch{if(current===listVersion)$('threads').textContent='History unavailable in this browser.'}
 }
@@ -416,6 +454,52 @@ $('newChat').onclick=()=>{
  if(!general)switchMode(true)
  reset();chatNotice();refreshChats();$('side').classList.remove('open');$('query').focus()
 }
-$('filter').oninput=refreshChats
+let pendingSearch
+$('filter').oninput=()=>{
+ ++listVersion;clearTimeout(pendingSearch)
+ pendingSearch=setTimeout(refreshChats,180)
+}
 chatNotice()
 refreshChats()
+
+function resizeComposer(){
+ const q=$('query')
+ q.style.height='auto'
+ q.style.height=Math.min(window.innerHeight*.24,Math.max(58,q.scrollHeight))+'px'
+}
+function fillPrompt(text){
+ $('query').value=text
+ $('hint').hidden=true
+ resizeComposer()
+ $('query').focus()
+}
+for(const b of document.querySelectorAll('[data-prompt]'))b.onclick=()=>fillPrompt(b.dataset.prompt)
+function addActions(article,result){
+ if(!result.intent)return
+ const items=result.quiz?['A','B','C']:[result.tamil?'In English':'தமிழில்',...(!result.showExample?[result.tamil?'உதாரணம்':'Example']:[]),result.tamil?'கேள்வி கேள்':'Quiz me']
+ for(const label of items){
+  const b=node('button',label)
+  b.className='quick'
+  b.onclick=()=>{
+   if(running||$('send').disabled||article!==$('chat').lastChild)return
+   if($('query').value.trim())return statusText('Send or clear your draft first.')
+   fillPrompt(label)
+   $('send').click()
+  }
+  article.append(b)
+ }
+}
+
+function reuse(a,q,text){
+ const copy=node('button','Copy'),edit=node('button','Edit question')
+ copy.onclick=async()=>{
+  try{await navigator.clipboard.writeText(text);copy.textContent='Copied';setTimeout(()=>copy.textContent='Copy',1500)}
+  catch{statusText('Select the answer text to copy it.')}
+ }
+ edit.onclick=()=>{
+  if(running)return
+  if($('query').value.trim()&&!confirm('Replace your draft with this question?'))return
+  fillPrompt(q)
+ }
+ a.append(copy,edit)
+}

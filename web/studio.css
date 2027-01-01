@@ -1,0 +1,96 @@
+:root{color-scheme:dark;--edge:#282828;--muted:#a9a9a9;--panel:#131313}
+body{background:#0c0c0c;color:#f6f6f6;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+body,button,select,input,textarea{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+button,select{transition:background .15s,color .15s,border-color .15s;min-height:36px}
+button:hover,.active,.thread:hover,.thread.selected{background:#252525}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid white;outline-offset:2px}
+button svg{vertical-align:middle;flex:none}
+aside{background:#060606;border-color:#242424;padding:24px 18px 15px;width:264px}
+.brand{font-size:18px;margin:0 4px 26px;letter-spacing:-.6px}
+.brand svg{width:26px}
+.primary{background:#f5f5f5;color:#090909}
+#newChat,#add,#lock,#update{display:flex;align-items:center;gap:10px}
+#newChat,#add{height:42px;padding:10px 14px;border-radius:10px}
+#add{border:1px solid #303030;background:#101010}
+#add:hover,#filter:focus{background:#202020}
+.temp{padding:0 5px;margin:14px 0 8px;gap:10px;color:#bdbdbd}
+#temporary{width:15px;height:15px;accent-color:white;margin:0}
+aside h3{font-weight:600;font-family:inherit;font-size:10px;color:#969696;letter-spacing:1.35px}
+#filter{background:#131313;border-color:#272727;font-size:13px;padding:9px 12px}
+#threads{min-height:94px;margin-top:10px}
+#threads>small,#files p{display:block;font-size:13px;padding:6px}
+#files{min-height:50px}
+.privacy{font-size:12px;border-color:#242424;color:#ccc}
+.privacy small{font-size:11.5px;line-height:1.45}
+.privacy br:first-of-type{display:none}
+#update{padding:0 0 6px;color:#ddd;font-size:13px;background:none}
+#update:hover{color:white}
+#update svg{width:16px}
+header{height:76px;border:0;gap:12px;padding:0 26px;font-weight:500}
+#menu{display:block;color:#aaa}
+nav{display:flex;border-radius:12px;padding:3px;background:#141414;border:1px solid #262626}
+nav button{padding:7px 14px;font-size:13px;color:#aaa;min-height:32px}
+#general.active,#pdfmode.active{background:#303030;color:#fff;box-shadow:0 1px 4px #0005}
+header span{font-family:inherit;font-size:12px;color:#bbb}
+header span:before{background:#eee;width:6px;height:6px}
+#lock{border:1px solid #303030;padding:7px 12px;font-size:13px;gap:6px}
+#lock svg{width:16px}#reset{display:none}
+section,footer{width:min(794px,92%)}
+#hero{padding:20px 0 26px}
+#hero .orbit{display:block;width:215px;height:112px;margin:0 auto 16px}
+h1{font-size:clamp(32px,3.7vw,48px);font-weight:550;letter-spacing:-.05em;line-height:1.15;margin:0 0 13px}
+#hero p{font-size:15px;color:var(--muted);max-width:540px}
+#starters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:34px auto 0}
+#starters button{display:grid;grid-template-columns:20px 1fr 16px;gap:10px;text-align:left;border:1px solid #2e2e2e;background:#141414;padding:18px 15px;border-radius:15px;align-items:center}
+#starters strong{font-weight:550}
+#starters button svg:last-of-type{width:15px;color:#828282}
+#starters span{grid-column:1/-1;color:#aaa;font-size:13px;line-height:1.55;align-self:start}
+#starters button:hover{background:#202020;border-color:#595959}
+footer{padding:6px 0 16px;gap:8px}
+#ask{background:#181818;border:1px solid #383838;padding:12px 14px;border-radius:22px;box-shadow:0 10px 32px #0003}
+#ask:focus-within{border-color:#666}
+#ask textarea{resize:none;display:block;font-family:inherit;font-size:16px;min-height:60px;margin-bottom:6px}
+#ask textarea::placeholder{color:#999}
+#ask .bar{gap:6px}
+#engine,#language,#scope{background:#232323;border:1px solid #333;color:#e5e5e5;border-radius:20px;padding:7px 10px}
+#mic,#send{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;padding:0}
+#mic{color:#bbb;margin-left:auto}
+#send{margin-left:0}
+#saveLine,#status{text-align:center;font-size:12px;color:#aaa;line-height:1.5}
+#status:empty,footer:has(#pdfTools:not([hidden])) #saveLine{display:none}
+#stop,.thread button:last-child:hover{color:white}
+#chat article{padding:8px 0 20px;margin:16px 0}
+#chat article h2{font-size:15px;line-height:1.6;font-weight:400;background:#232323;margin:0 0 22px auto;width:fit-content;max-width:87%;padding:12px 18px;border-radius:20px 20px 5px 20px}
+#chat article>small{color:#aaa;font-size:12px;font-weight:500}
+#chat article>p{color:#eee;font-size:16px;line-height:1.8;margin:7px 0 10px}
+#chat article>button:not(.hit){font-size:12px;border:1px solid #303030;margin:4px 6px 0 0;padding:6px 12px;border-radius:20px}
+#chat .quote,.hit,dialog,#drop,#hint{background:#171717;border-color:#444}
+#chat .quote{border-left-color:#fff}
+p,.dim,small,.hit p{color:#bcbcbc}
+#hint{align-self:start;max-width:100%;overflow-wrap:anywhere;text-align:left}
+#chat article:last-child{padding-bottom:0}
+#chat article:not(:last-child) .quick{display:none}
+#chat .quick{color:white!important}
+@media(min-width:741px){body.fold aside{display:none}}
+@media(max-width:1050px){#starters{grid-template-columns:1fr 1fr;max-width:560px}#starters button{padding:13px;gap:6px 9px}#hero .orbit{height:84px}#starters{margin-top:22px}}
+@media(max-width:740px){header{height:62px;padding:0 12px;gap:6px}header span{display:none}#lock{margin-left:auto}#reset{display:block}nav button{padding:5px 9px;font-size:12px}#menu,#reset{padding:7px}footer{padding-bottom:max(10px,env(safe-area-inset-bottom))}#hero .orbit{height:76px}#ask{padding:9px}#modelbar{padding:0}#modelbar select{max-width:135px}#saveLine{font-size:11px}#hero p{font-size:14px}#chat article>p{font-size:15px}}
+@media(max-width:440px){#reset{display:none}#starters button{padding:12px 10px}#starters span{font-size:12px}#lock{padding:7px}#ask .bar{gap:3px}#engine,#language,#scope{padding:7px;font-size:12px}#language{width:55px}#hero .orbit{height:64px}#hero{padding:15px 0}#hero h1{font-size:30px}}
+@media(max-width:350px){#lock svg,#starters button svg:last-of-type{display:none}nav button{padding:5px}#modelbar select{max-width:99px}}
+@media(max-height:680px){#hero .orbit{display:none}#hero{padding:10px 0}#starters{margin-top:14px}#starters span{display:none}#ask textarea{min-height:42px}header{height:56px}}
+#modelbar{min-width:0;flex-shrink:1;padding:0}
+#modelbar select{min-width:0}
+#ask textarea{line-height:1.55}
+#modelbar button{white-space:nowrap}
+#saveLine:empty{display:none}
+#ask:has(#choose:not([hidden])) #language{display:none}
+@media(max-width:440px){#ask:has(#choose:not([hidden])) #mic,#ask:has(#stop:not([hidden])) #choose{display:none}#ask .bar{gap:3px}#engine{max-width:113px}#starters strong{font-size:13px}}
+@font-face{font-family:NexusTamil;src:url('/tamil.woff2') format('woff2');font-display:swap;unicode-range:U+0B80-0BFF}
+body,button,input,select,#ask textarea,article,.thread button:first-child{font-family:NexusTamil,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+.thread button:first-child,.row button:first-child{white-space:normal;text-overflow:clip;overflow-wrap:anywhere;line-height:1.6;max-height:4.6em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#chat article h2{word-break:normal}
+#ask .bar #modelbar{min-width:0}
+.period{color:#969696;font-size:12px;padding:6px 6px 2px}
+.period:not(:first-child){margin-top:10px}
+#chat .matched{border-left:2px solid #ddd;padding-left:18px}
+#threads small{font-size:11px}
+@media(max-width:740px){#filter{font-size:16px}}

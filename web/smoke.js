@@ -41,6 +41,7 @@ async function send(q){
  await $('ask').onsubmit({preventDefault(){}})
  return $('chat').lastChild.textContent
 }
+document.querySelector('[data-prompt]').click();assert.equal($('query').value,'What is a Transformer?')
 assert.match(await send('what is python'),/programming/)
 assert.match(await send('தமிழில்'),/நிரலாக்க/)
 assert.match(await send('20 * 12'),/240/)
@@ -59,6 +60,10 @@ assert.equal(recent.textContent,'2 plus 2 plus 2 plus 2')
 $('newChat').click()
 await recent.onclick()
 assert.match(await send('ans times 3'),/24/)
+ $('filter').value='8 * 3 = 24';$('filter').dispatchEvent(new window.Event('input'))
+ await new Promise(r=>setTimeout(r,350))
+ assert.match($('threads').textContent,/Message 2/)
+ $('filter').value='';$('filter').dispatchEvent(new window.Event('input'))
 $('temporary').checked=true
 $('newChat').click()
 const count=(await vault.threads()).length

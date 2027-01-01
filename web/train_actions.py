@@ -8,6 +8,13 @@ patterns=[
 'explain topic with example|define topic with an example|what is topic give an example|topic definition and example|topic meaning with examples|topic example oda explain pannu|topic உதாரணத்துடன் விளக்கு|topic எடுத்துக்காட்டுடன் விளக்கவும்|topic விளக்கம் மற்றும் உதாரணம்|explain topic and show an example|topic with a practical example|explain with examples',
 'quiz me on topic|topic quiz|test me on topic|ask me a question about topic|topic கேள்வி கேள்|topic வினாடி வினா|topic test pannu|quiz me|test me|give me a quiz on topic',
 'topic price|topic jobs|download topic|topic news|topic error|history of topic|topic salary|buy topic|topic விலை|topic வேலைவாய்ப்பு|topic install|topic release date|topic code|topic book|topic exam date|topic movie|topic forecast|who invented topic']
+extra=[
+ 'break down topic|teach me topic|topic basics|topic explain pannu|topic பற்றி விளக்கு|topic எதற்கு',
+ 'give a real world example of topic|illustrate topic|topic eduthukaattu kudu|topic udharnam sollu|topic உதாரணம் மட்டும்|topic எடுத்துக்காட்டு காட்டு|one simple example for topic|example mattum|sample of topic',
+ 'teach me topic with an example|topic விளக்கம் உதாரணத்துடன்|explain topic with a real world example|topic example உடன் விளக்கு|topic udharnam oda explain pannu|explain topic and give one example|topic explain with example|show topic definition and example',
+ 'practice topic|challenge me on topic|topic kelvi kelu|topic பற்றி ஒரு கேள்வி கேள்|topic சோதனை|topic quiz kudu|give me a practice question on topic|quiz me about topic|topic practice quiz|ask a quiz question on topic',
+ 'topic interview jobs|example of topic errors|topic paid course|topic question paper download|topic exam results|topic news today|topic quiz app download']
+patterns=[a+'|'+b for a,b in zip(patterns,extra)]
 samples={}
 for label,group in enumerate(patterns):
  for phrase in group.split('|'):
@@ -27,7 +34,7 @@ def soft(x):
  a=np.exp(x-x.max(-1,keepdims=True));return a/a.sum(-1,keepdims=True)
 def prod(x,y):return x.reshape(-1,x.shape[-1]).T@y.reshape(-1,y.shape[-1])
 def tr(x):return x.swapaxes(-2,-1)
-for step in range(1,1201):
+for step in range(1,2001):
  idx=rng.integers(len(X),size=32);ids=X[idx].copy()
  ids[(ids>2)&(rng.random(ids.shape)<.035)]=1
  curr=W[0][ids]+W[1];cache=[]

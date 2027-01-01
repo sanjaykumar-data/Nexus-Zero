@@ -4,6 +4,7 @@ for(const [city,z] of Object.entries({'லண்டன்':'Europe/London','ட�
 export function tools(input,now,history){
  const q=input.trim().normalize().replace(/[?!.]+$/,'').trim()
  const ta=/[\u0b80-\u0bff]/.test(q)
+ const analysis=analysisTool(q,ta);if(analysis)return analysis
  if(q.includes("=")){const equation=linear(q,ta);if(equation)return equation}
  const city=q.match(/^(?:(?:what(?:'s| is) (?:the )?)?(?:current )?time (?:is it )?in (.+)|(.+?)(?:யில்|வில்|ல்)? (?:இப்போது |இப்போ )?(?:நேரம் என்ன|மணி என்ன|என்ன மணி|time))$/i)
  if(city){
@@ -81,4 +82,31 @@ function spokenMath(input){
  .replace(/minus|மைனஸ்|கழித்தல்|−/g,'-')
  .replace(/(\d|\))\s*x\s*(?=[(\d])/g,'$1*')
  .replace(/(\d|\))\s*\(/g,'$1*(').trim()
+}
+
+function analysisTool(q,ta){
+ const fmt=n=>Number(n.toPrecision(10))
+ const m=q.match(/^(increase|decrease|raise|reduce|discount)\s+(\d+(?:\.\d+)?)\s+by\s+(\d+(?:\.\d+)?)\s*%$/i)
+ if(m){
+  const n=Number(m[2]),rate=Number(m[3]),delta=n*rate/100,add=/increase|raise/i.test(m[1])
+  const number=add?n+delta:n-delta
+  if(Number.isFinite(number))return {source:'Calculator',number,text:rate+'% × '+n+' = '+fmt(delta)+'\n'+n+(add?' + ':' − ')+fmt(delta)+' = '+fmt(number)}
+ }
+ const change=q.match(/^(?:percent(?:age)? change|சதவீத மாற்றம்)\s*(?:from )?([-+]?\d+(?:\.\d+)?)\s+(?:to|முதல்)\s+([-+]?\d+(?:\.\d+)?)$/i)
+ if(change){
+  const a=Number(change[1]),b=Number(change[2])
+  if(a<=0)return {text:ta?'தொடக்க மதிப்பு பூஜ்ஜியத்தை விட அதிகமாக இருக்க வேண்டும்.':'Use a positive starting value for this comparison.'}
+  const number=100*(b-a)/a
+  if(Number.isFinite(number))return {source:'Calculator',number,text:'('+b+' − '+a+') ÷ '+a+' × 100 = '+fmt(number)+'%'}
+ }
+ const set=q.match(/^(?:statistics|stats|analyse|analyze|புள்ளிவிவரம்)\s*:?\s+([-+\d.,\s]+)$/i)
+ if(!set)return
+ const data=set[1].split(/[,\s]+/).filter(Boolean).map(Number).sort((a,b)=>a-b)
+ if(!data.length||!data.every(Number.isFinite))return
+ const n=data.length,sum=data.reduce((a,b)=>a+b,0),mu=sum/n
+ const med=(data[Math.floor((n-1)/2)]+data[Math.floor(n/2)])/2
+ const sd=Math.sqrt(data.reduce((a,b)=>a+(b-mu)**2,0)/n)
+ if(!Number.isFinite(sd))return
+ const labels=ta?['எண்ணிக்கை','சராசரி','மத்திய மதிப்பு','சிறிய மதிப்பு','பெரிய மதிப்பு','மொத்தத் தொகுதியின் நியம விலக்கம்']:['Count','Mean','Median','Minimum','Maximum','Population standard deviation']
+ return {source:'Statistics',text:[n,fmt(sum)+' ÷ '+n+' = '+fmt(mu),fmt(med),data[0],data[n-1],fmt(sd)].map((v,i)=>labels[i]+'  ·  '+v).join('\n')}
 }

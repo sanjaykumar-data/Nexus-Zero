@@ -1,6 +1,6 @@
 import {mkdirSync,copyFileSync,cpSync} from 'node:fs'
 mkdirSync('dist',{recursive:true})
-for(const file of ['index.html','library.js']) copyFileSync(file,'dist/'+file)
+for(const file of ['index.html','library.js','studio.css']) copyFileSync(file,'dist/'+file)
 for(const file of ['build/pdf.min.mjs','build/pdf.worker.min.mjs','cmaps','standard_fonts','wasm','LICENSE']) cpSync('node_modules/pdfjs-dist/'+file,'dist/'+file,{recursive:true})
 import {readFileSync,writeFileSync,readdirSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
@@ -27,3 +27,6 @@ const verses=Array.from({length:10},(_,i)=>JSON.parse(readFileSync('k'+i+'.json'
 if(verses.length!==1330||new Set(verses).size!==1330)throw Error('Invalid Kural corpus')
 writeFileSync('dist/verses.js','export default '+JSON.stringify(verses))
 copyFileSync('dist/verses.js','verses.js')
+const tamilFont='node_modules/@fontsource/noto-sans-tamil/'
+copyFileSync(tamilFont+'files/noto-sans-tamil-tamil-400-normal.woff2','dist/tamil.woff2')
+copyFileSync(tamilFont+'LICENSE','dist/tamil-license.txt')
