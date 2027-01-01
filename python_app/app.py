@@ -142,5 +142,18 @@ def search(q: str, doc: str = '', ai: bool = False):
     return dict(answer=answer, hits=hits)
 
 
+class LocalServer(uvicorn.Server):
+    async def startup(self, sockets=None):
+        await super().startup(sockets=sockets)
+        if self.started:
+            import asyncio
+            import webbrowser
+            url = f'http://127.0.0.1:{self.config.port}/'
+            print(f'Nexus Zero is ready. Open {url}', flush=True)
+            asyncio.get_running_loop().run_in_executor(None, webbrowser.open, url)
+
+
 if __name__ == '__main__':
-    uvicorn.run(app, host='127.0.0.1', port=8765, access_log=False)
+    import sys
+    server = LocalServer if '--open' in sys.argv else uvicorn.Server
+    server(uvicorn.Config(app, host='127.0.0.1', port=8765, access_log=False)).run()
