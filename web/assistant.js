@@ -17,6 +17,62 @@ for(const sample of samples){
   lookup.get(token).push(sample)
  }
 }
+// Alternative descriptions for the local vector index, aligned to topic IDs.
+const descriptions=[
+ '',
+ 'learn patterns from training data|predict from past examples',
+ 'machines simulate human intelligence|computers perform intelligent tasks',
+ 'high training accuracy poor test performance|memorizes training data',
+ 'programming language for automation and scripting',
+ 'language to query database tables|select rows from tables',
+ 'extract insights from data using statistics',
+ 'true positives false positives false negatives',
+ 'offline pdf assistant',
+ 'predict continuous values using straight line',
+ 'connected artificial neurons with weights',
+ 'learn from labeled examples|training with known answers',
+ 'learn patterns without labels|group unlabeled data',
+ 'predict categories from inputs|தரவை வகைகளாக பிரிப்பது',
+ 'neural networks with many layers',
+ 'store and organize structured information',
+ 'step by step procedure to solve a problem',
+ 'manage hardware resources and processes',
+ 'computers store temporary data|temporary working memory for programs',
+ 'execute computer instructions',
+ 'parallel graphics processing',
+ 'connected sensors and devices',
+ 'sum divided by count',
+ 'middle number after sorting|middle value sorted list',
+ 'square root of variance',
+ 'plants make food using sunlight|தாவரங்கள் உணவு தயாரிக்கின்றன',
+ 'objects fall to earth|planets stay in orbit',
+ 'relationship between voltage current resistance',
+ 'rent computing resources over internet',
+ 'predict next token|predict next word in text'
+]
+const fillers=new Set('na naa enna pathi sollu sollunga ethuku ethukku edhuku use panrom tamil la pls explain வேலை செய்கிறது எதுக்கு பயன்படுது சொல்லுங்க எப்படி எதற்கு பயன்படும் சொல்லுங்கள்'.split(' '))
+const normalizeQuery=s=>words(s).filter(w=>!fillers.has(w)).join(' ')
+const stop=new Set('which and used from after by find makes does did with for of using on it as'.split(' '))
+function concepts(s){
+ return new Set(keys(s).filter(w=>!stop.has(w)).map(w=>w.replace('labelled','labeled').replace(/^(learn|predict|manage|execute)s$/,'$1')))
+}
+const vectors=descriptions.flatMap((s,id)=>s.split('|').map(x=>[id,concepts(x)]))
+function related(s){
+ const x=concepts(s)
+ if(x.size<2||x.size>12)return -1
+ let best=0,second=0,id=-1
+ for(const [i,y] of vectors){
+  const n=[...y].filter(k=>x.has(k)).length
+  if(n<2)continue
+  const score=n/Math.sqrt(x.size*y.size)
+  if(score>best){
+   if(i!==id)second=best
+   id=i;best=score
+  }else if(i!==id)second=Math.max(second,score)
+ }
+ return best>=.78&&best-second>.08?id:-1
+}
+
 function intentOf(text){
  const x=new Set(keys(text))
  let winner=-1,score=0
@@ -93,11 +149,17 @@ export function localAnswer(text,history=[]){
  const example=/^(?:(?:show|give) (?:me )?(?:an? )?)?example[s]?|^(?:உதாரணம்|எடுத்துக்காட்டு)/i.test(q)
  const repeat=/^(?:in tamil|in english|தமிழில்|ஆங்கிலத்தில்|explain in tamil|explain in english)/i.test(q)
  const topic=q.replace(/^(?:in tamil|in english|தமிழில்|ஆங்கிலத்தில்|explain in tamil|explain in english)\s+/i,'').replace(/\s+(?:in tamil|in english|தமிழில்|ஆங்கிலத்தில்)$/i,'')
- const detected=intentOf(topic)
- const intent=detected>=0?detected:(example||repeat?last?.intent:-1)
+ const cleanTopic=normalizeQuery(topic)
+ let detected=intentOf(topic)
+ if(detected<0&&cleanTopic!==topic)detected=intentOf(cleanTopic)
+ if(detected<0)detected=related(cleanTopic)
+ const colloquial=/^(தமிழ்ல சொல்லு|தமிழ்ல சொல்லுங்க|tamil la sollu|english la sollu|தமிழில் சொல்லுங்கள்)[?.!]*$/i.test(q)
+ const intent=detected>=0?detected:(example||repeat||colloquial?last?.intent:-1)
  if(intent==null||intent<0)return {text:tamil?'இது என் உள்ளமைந்த பாடங்களில் இல்லை. Python, SQL அல்லது இயந்திரக் கற்றல் பற்றிக் கேட்கலாம். மற்ற கேள்விகளுக்கு உள்ளூர் GGUF மாதிரியைத் தேர்வு செய்யவும்.':'I don’t have that answer in Lite. I can check dates, convert units, look up countries and elements, explain study topics and summarize text. Select a local GGUF model for open-ended chat.'}
- const useTamil=/in tamil|தமிழில்/i.test(q)||(!/in english|ஆங்கிலத்தில்/i.test(q)&&(tamil||example&&last?.tamil))
- return {text:topics[intent][(example?3:1)+(useTamil?1:0)],intent,tamil:useTamil}
+ const useTamil=Boolean(/in tamil|தமிழில்|tamil la|\b(na|naa|sollu|sollunga|ethukku|kudu)\b/i.test(q)||(!/in english|ஆங்கிலத்தில்/i.test(q)&&(tamil||example&&last?.tamil)))
+ const language=/english la|in english|ஆங்கிலத்தில்/i.test(q)?false:useTamil
+ const showExample=example||((repeat||colloquial)&&last?.intent===intent&&last?.showExample)
+ return {text:topics[intent][(showExample?3:1)+(language?1:0)],intent,tamil:language,showExample:!!showExample}
 }
 let runtime
 export async function unload(){
