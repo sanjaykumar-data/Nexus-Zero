@@ -15,13 +15,16 @@ function soft(x){
  const m=Math.max(...x),p=x.map(v=>Math.exp(v-m)),s=p.reduce((a,b)=>a+b)
  return p.map(v=>v/s)
 }
+const vocabulary=new Map(vocab.map((w,i)=>[w,i]))
 export function classify(words){
- const ids=words.slice(-15).map(w=>vocab.includes(w)?vocab.indexOf(w):1).concat(2)
+ const ids=words.slice(-15).map(w=>vocabulary.get(w)??1).concat(2)
  let rows=ids.map((id,i)=>W[0].slice(id*16,id*16+16).map((v,j)=>v+W[1][(16-ids.length+i)*16+j]))
  for(const b of [2,6]){
   const qkv=rows.map(x=>linear(norm(x),W[b]))
-  rows=rows.map((x,i)=>{
-   const q=qkv[i].subarray(0,16)
+  // Only the classification token feeds the output in the final layer.
+  const start=b===6?rows.length-1:0
+  rows=rows.slice(start).map((x,i)=>{
+   const q=qkv[i+start].subarray(0,16)
    const alpha=soft(qkv.map(r=>q.reduce((s,a,j)=>s+a*r[16+j],0)/4))
    const h=new Float32Array(16)
    qkv.forEach((r,k)=>{for(let j=0;j<16;j++)h[j]+=alpha[k]*r[32+j]})

@@ -1,6 +1,6 @@
 import {mkdirSync,copyFileSync,cpSync} from 'node:fs'
 mkdirSync('dist',{recursive:true})
-for(const file of ['index.html','library.js','studio.css']) copyFileSync(file,'dist/'+file)
+for(const file of ['index.html','library.js','studio.css','app.webmanifest','mark.svg']) copyFileSync(file,'dist/'+file)
 for(const file of ['build/pdf.min.mjs','build/pdf.worker.min.mjs','cmaps','standard_fonts','wasm','LICENSE']) cpSync('node_modules/pdfjs-dist/'+file,'dist/'+file,{recursive:true})
 import {readFileSync,writeFileSync,readdirSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
@@ -13,7 +13,7 @@ for(const dir of ['cmaps','standard_fonts','wasm']){
  }
 }
 writeFileSync('dist/assets.json',JSON.stringify(assets))
-writeFileSync('dist/sw.js',readFileSync('sw.js','utf8').replace('__VERSION__',randomUUID()))
+writeFileSync('dist/sw.js',readFileSync('sw.js','utf8').replace('__VERSION__',randomUUID()).replace('__EXTRAS__',JSON.stringify(Object.keys(assets))))
 const runtime='node_modules/@wllama/wllama/esm/'
 copyFileSync(runtime+'index.js','dist/runtime.js')
 copyFileSync(runtime+'wasm/wllama.wasm','dist/wllama.wasm')

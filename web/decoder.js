@@ -10,13 +10,20 @@ function norm(x){
  const scale=Math.sqrt(x.reduce((s,u)=>s+u*u,0)/40+.00001)
  return x.map(u=>u/scale)
 }
+// The first attention projection depends only on character and position.
+const projections=new Map()
 export function logits(prompt){
  const s=(prompt||'\n').slice(-32)
  let x
  const rows=Array.from(s,(c,i)=>{
   const offset=Math.max(0,chars.indexOf(c))*40
   x=P.slice(i*40,i*40+40).map((p,j)=>p+E[offset+j])
-  return project(norm(x),A)
+  const id=offset*32+i
+  if(projections.has(id))return projections.get(id)
+  const row=project(norm(x),A)
+  if(projections.size>=512)projections.delete(projections.keys().next().value)
+  projections.set(id,row)
+  return row
  })
  const h=new Float32Array(40)
  for(const start of [0,20]){

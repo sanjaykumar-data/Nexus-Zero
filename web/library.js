@@ -51,10 +51,27 @@ async function index(file){
   const data=await file.arrayBuffer()
   const id=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),n=>n.toString(16).padStart(2,'0')).join('')
   const current=key; if((!key&&temporary.has(id))||await transaction('readonly',s=>s.getKey(id),key?secure:legacy))throw Error('Already in your library.')
+  const pages=[]
+  if(/\.(txt|md)$/i.test(file.name)){
+   if(data.byteLength>1000000)throw Error('Text files must be under 1 MB.')
+   let text
+   try{text=new TextDecoder('utf-8',{fatal:true}).decode(data)}catch{throw Error('Choose a UTF-8 text file.')}
+   if(text.includes('\0'))throw Error('Choose a plain text file.')
+   for(let pos=0;pos<text.length;){
+    let end=Math.min(text.length,pos+3000)
+    if(end<text.length){
+     let boundary=text.lastIndexOf('\n',end-1)
+     if(boundary<pos+1600)boundary=text.lastIndexOf(' ',end-1)
+     if(boundary>=pos+1600)end=boundary+1
+     if(/[\uD800-\uDBFF]/.test(text[end-1]))end--
+    }
+    pages.push(text.slice(pos,end).trim())
+    pos=end
+   }
+  }else{
   const pdfjs=await import('./build/pdf.min.mjs')
   pdfjs.GlobalWorkerOptions.workerSrc='/build/pdf.worker.min.mjs'
   const task=pdfjs.getDocument({data,cMapUrl:'/cmaps/',cMapPacked:true,standardFontDataUrl:'/standard_fonts/',wasmUrl:'/wasm/',isEvalSupported:false,useWorkerFetch:true})
-  const pages=[]
   try{
     const pdf=await task.promise
     if(pdf.numPages>400)throw Error('Maximum 400 pages per PDF.')
@@ -65,6 +82,7 @@ async function index(file){
       page.cleanup()
     }
   }finally{await task.destroy()}
+  }
   if(!pages.some(Boolean))throw Error('No text found. Use OCR first.')
   if(current!==key)throw Error('Storage changed. Add this file again.')
   const doc={id,name:file.name,pages,time:Date.now()}

@@ -14,6 +14,7 @@ function halt(){
 }
 
 function reset(){
+ document.getElementById("latest").hidden=true
  thread=null;saved=0
  document.querySelectorAll(".thread.selected").forEach(row=>row.classList.remove("selected"))
  $('hint').hidden=true
@@ -27,9 +28,9 @@ function render(){
  $('files').replaceChildren();$('count').textContent='LIBRARY  /  '+docs.length
  $('sample').hidden=$('drop').hidden=general||!!docs.length
  $('title').textContent=docs.length?'What would you like to find?':'Explore your documents'
- $('intro').textContent=docs.length?'Use “quotes” to find an exact phrase. Select a result to read its page.':'Add a PDF to search its contents and open the exact page behind each result.'
+ $('intro').textContent=docs.length?'Use “quotes” to find an exact phrase. Select a result to read its page.':'Search PDFs, text and Markdown on this device. Open Vault first to keep your files.'
  if(general)describe()
- if(!docs.length)$('files').append(node('p','No PDFs added yet.'))
+ if(!docs.length)$('files').append(node('p','No files added yet.'))
  for(let d of docs){
   let row=node('div',''),b=node('button',d.name),del=node('button','×')
   row.className='row';b.title=d.name+' · '+d.pages+' pages'
@@ -184,7 +185,7 @@ if('serviceWorker' in navigator){
      if(pending.state==='redundant')label.textContent='Cache failed'
    })
    await navigator.serviceWorker.ready
-   label.textContent='Offline ready'
+   label.textContent='Offline ready';if(navigator.serviceWorker.controller)setTimeout(auditCache,0)
  }).catch(()=>label.textContent='Cache failed')
 }
 
@@ -266,7 +267,7 @@ $('mic').onclick=()=>listen($('language').value,text=>{
 },statusText)
 $('draft').onclick=async()=>{
  const q=$('query').value.trim(),v=revision
- if(!docs.length||!q)return statusText('Add a text PDF and type the opening word or two.')
+ if(!docs.length||!q)return statusText('Add a text file or PDF and type the opening word or two.')
  try{
   const {completion}=await api('/complete?'+new URLSearchParams({q,doc:$('scope').value}))
   if(v!==revision)return
@@ -503,3 +504,61 @@ function reuse(a,q,text){
  }
  a.append(copy,edit)
 }
+
+const bytesLabel=n=>n>=1000000?(n/1000000).toFixed(2)+' MB':(n/1000).toFixed(1)+' KB'
+function connection(){
+ $('network').textContent=navigator.onLine?'Browser reports online · Storage is local':'Browser reports offline · Storage is local'
+}
+addEventListener('online',connection)
+addEventListener('offline',connection)
+async function auditCache(){
+ if($('verifyCache').disabled)return
+ $('verifyCache').disabled=true
+ $('audit').textContent='Checking local files…'
+ let timer,channel
+ try{
+  const worker=navigator.serviceWorker?.controller
+  if(!worker)throw Error('Open this page online and wait for installation, then reload.')
+  const r=await new Promise((resolve,reject)=>{
+   channel=new MessageChannel()
+   timer=setTimeout(()=>reject(Error('No response. Check updates and reload.')),15000)
+   channel.port1.onmessage=e=>resolve(e.data)
+   worker.postMessage('offline-check',[channel.port2])
+  })
+  if(!r?.expected)throw Error('Could not read offline files. Check browser storage.')
+  $('amount').textContent=bytesLabel(r.total)
+  $('builtIn').textContent=bytesLabel(r.models)
+  $('runtimeSize').textContent=bytesLabel(r.gguf)
+  const ok=r.count===r.expected
+  $('offline').textContent=ok?'Offline ready':'Incomplete'
+  $('audit').textContent=r.count+' / '+r.expected+' files available'+(ok?' · Ready to use':' · Reconnect and check for updates.')
+ }catch(e){
+  $('audit').textContent=e.message
+  for(const id of ['amount','builtIn','runtimeSize'])$(id).textContent='—'
+ }finally{
+  clearTimeout(timer);channel?.port1.close();$('verifyCache').disabled=false
+ }
+}
+$('checkCache').onclick=()=>{
+ connection();$('device').showModal()
+ $('retain').hidden=!navigator.storage?.persist
+ auditCache()
+}
+$('verifyCache').onclick=auditCache
+$('exitDevice').onclick=()=>$('device').close()
+$('retain').onclick=async()=>{
+ try{
+  const retained=await navigator.storage.persist()
+  $('retained').textContent=retained?'Persistent storage granted. Clearing site data still deletes files.':'Browser declined. Keep a copy of important files.'
+ }catch{$('retained').textContent='Storage persistence unavailable in this browser.'}
+}
+function updateJump(){
+ const sc=$('scroll')
+ $('latest').hidden=!$('hero').hidden||sc.scrollHeight-sc.scrollTop-sc.clientHeight<140
+}
+$('scroll').addEventListener('scroll',updateJump,{passive:true})
+$('latest').onclick=()=>{
+ $('scroll').scrollTop=$('scroll').scrollHeight
+ updateJump()
+}
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(updateJump).observe($('chat'))

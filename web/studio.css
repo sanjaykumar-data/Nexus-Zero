@@ -94,3 +94,25 @@ body,button,input,select,#ask textarea,article,.thread button:first-child{font-f
 #chat .matched{border-left:2px solid #ddd;padding-left:18px}
 #threads small{font-size:11px}
 @media(max-width:740px){#filter{font-size:16px}}
+#checkCache{display:flex;align-items:center;gap:8px;margin-left:auto;color:#ccc;font-size:12px;padding:8px;white-space:nowrap}
+#checkCache i{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 4px #fff1}
+#device{width:min(500px,94%);padding:26px;background:#111;border-color:#343434}
+#device h2{margin:0 0 6px;font-size:22px;letter-spacing:-.5px}
+#exitDevice{float:right;font-size:22px;padding:0 10px}
+#device p,#device li,#device small,#retained{font-size:13px;color:#bbb;line-height:1.6}
+#device ol{padding-left:18px}
+#device li{margin-bottom:6px}
+#device #audit{font-weight:600;margin-top:16px}
+.meters{border:1px solid #303030;background:#171717;border-radius:13px;margin:12px 0;padding:4px 16px}
+.meters div{padding:10px 0;display:flex;justify-content:space-between;gap:12px}
+.meters div+div{border-top:1px solid #303030}
+.meters b{font-variant-numeric:tabular-nums}
+#device .primary{padding:10px 14px}
+#retained{margin-top:9px}
+#jumpRow{height:0;display:flex;justify-content:center;z-index:1}
+#latest{position:relative;top:-50px;padding:6px 14px;border-radius:26px;border:1px solid #505050;background:#1b1b1b;box-shadow:0 4px 16px #0008;font-size:12px}
+#latest:hover{background:#333}
+#scroll{scrollbar-width:thin;scrollbar-color:#444 transparent;overscroll-behavior:contain}
+@media(max-width:740px){header{gap:4px}#lock{margin:0}#reset{display:none}#checkCache{padding:6px;font-size:11px}}
+@media(max-width:465px){#checkCache b{font-size:0}#checkCache b:after{content:"Offline";font-size:11px}#checkCache i{display:none}#lock{font-size:0;gap:0}#lock svg{display:block}header{padding:0 7px}#menu{padding:5px}}
+@media(max-width:359px){#checkCache{padding:3px}#lock{padding:3px;border:none}nav button{font-size:11px}}
