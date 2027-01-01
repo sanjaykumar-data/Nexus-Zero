@@ -25,6 +25,7 @@ import {
   deleteDocument,
   clearAllData,
 } from './services/db';
+import { searchReply } from './services/searchReply';
 import { buildRagPrompt } from './services/prompt';
 import { telemetry, installFetchInterceptor } from './services/telemetry';
 
@@ -71,9 +72,13 @@ export default function Workspace() {
   const parseWorkerRef = useRef<Worker | null>(null);
   const embedWorkerRef = useRef<Worker | null>(null);
   const llmWorkerRef = useRef<Worker | null>(null);
+  // Worker listeners live for the entire mount and capture the initial render.
+  const modelReady = useRef(false);
+  const queryTemperature = useRef(settings.temperature);
   const activeStreamIdRef = useRef<string | null>(null);
 
   const handleModelChange = (newModelId: string) => {
+    modelReady.current = false;
     setIsWebGPUReady(false);
     setIsLLMLoading(true);
     setLlmProgress({ progress: 0, text: 'Switching on-device model...' });
@@ -159,9 +164,11 @@ export default function Workspace() {
         setLlmProgress({ progress: msg.progress, text: msg.text });
       } else if (msg.type === 'modelReady') {
         setIsLLMLoading(false);
+        modelReady.current = true;
         setIsWebGPUReady(true);
       } else if (msg.type === 'webgpuUnavailable') {
         setIsLLMLoading(false);
+        modelReady.current = false;
         setIsWebGPUReady(false);
         setMessages((prev) => [
           ...prev,
@@ -182,6 +189,10 @@ export default function Workspace() {
         }
         setIsGenerating(false);
       } else if (msg.type === 'error') {
+        if (!modelReady.current) {
+          setIsLLMLoading(false);
+          return;
+        }
         // FIX: a generation failure used to leave isGenerating stuck true
         // forever (the "Stop" button would never go away).
         const streamId = activeStreamIdRef.current;
@@ -258,6 +269,7 @@ export default function Workspace() {
 
   const handleSendMessage = (query: string) => {
     if (isGenerating) return;
+    queryTemperature.current = settings.temperature;
     const userMessage: ChatMessage = {
       id: crypto.randomUUID(),
       role: 'user',
@@ -270,6 +282,17 @@ export default function Workspace() {
   };
 
   const handleRetrievedContext = (query: string, results: RetrievalResult[]) => {
+    const reply = searchReply(results, modelReady.current);
+    if (reply !== null) {
+      const message: ChatMessage = {
+        id: crypto.randomUUID(), role: 'assistant', content: reply,
+        timestamp: Date.now(), citations: results, isStreaming: false,
+      };
+      setMessages((prev) => [...prev, message]);
+      setIsGenerating(false);
+      return;
+    }
+
     // FIX: buildRagPrompt now returns { system, user } instead of one
     // pre-templated ChatML string, avoiding double chat-templating inside
     // the LLM worker.
@@ -293,7 +316,7 @@ export default function Workspace() {
       type: 'generate',
       systemPrompt: system,
       userPrompt: user,
-      temperature: settings.temperature,
+      temperature: queryTemperature.current,
     });
   };
 
@@ -367,4 +390,3 @@ export default function Workspace() {
     </div>
   );
 }
-
