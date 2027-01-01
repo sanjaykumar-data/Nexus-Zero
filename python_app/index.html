@@ -108,14 +108,19 @@ $('evidence').onclick=()=>setMode(false)
 $('ask').onsubmit=async e=>{
  e.preventDefault()
  if($('send').disabled)return; if(!general&&!docs.length){statusText('Add a PDF to start searching.');return}
- const q=$('query').value.trim(),version=++revision
- $('send').disabled=true;statusText($('ai').checked?'Generating locally… Please keep Ollama running.':'Searching…')
+ const q=$('query').value.trim();if(!q)return;const version=++revision
+ $('send').disabled=true;statusText(general||$('ai').checked?'Generating locally… Please keep Ollama running.':'Searching…')
  try{
   const result=general?await api('/chat',{method:'POST',body:JSON.stringify({question:q,turns}),headers:{'Content-Type':'application/json'}}):await api('/search?'+new URLSearchParams({q,doc:$('scope').value,ai:$('ai').checked}))
   if(version!==revision)return
   $('hero').hidden=true
   const a=node('article','');a.append(node('h2',q))
-  if(result.answer)a.append(node('p',result.answer))
+  if(result.answer){
+   a.append(node('p',result.answer))
+   const copy=node('button','Copy')
+   copy.onclick=async()=>{try{await navigator.clipboard.writeText(result.answer);statusText('Copied')}catch{statusText('Select and copy the text manually.')}}
+   a.append(copy)
+  }
   if(general){turns.push([q,result.answer]);turns=turns.slice(-4)}else a.append(node('small',result.hits.length?'SOURCE PASSAGES':'No matches. Try another keyword or broaden your search.'))
   result.hits.forEach((h,i)=>{
    let b=node('button','['+(i+1)+']  '+h.name+'  ·  Page '+h.page+'  ↗')

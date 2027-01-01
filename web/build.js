@@ -4,7 +4,7 @@ for(const file of ['index.html','library.js']) copyFileSync(file,'dist/'+file)
 for(const file of ['build/pdf.min.mjs','build/pdf.worker.min.mjs','cmaps','standard_fonts','wasm','LICENSE']) cpSync('node_modules/pdfjs-dist/'+file,'dist/'+file,{recursive:true})
 import {readFileSync,writeFileSync,readdirSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
-for(const file of ['ui.js','features.js','weights.js','neural.js','language.js','voice.js','rank.js','vault.js','evidence.js'])copyFileSync(file,'dist/'+file)
+for(const file of ['ui.js','assistant.js','topics.js','features.js','weights.js','neural.js','language.js','voice.js','rank.js','vault.js','evidence.js'])copyFileSync(file,'dist/'+file)
 const assets={}
 for(const dir of ['cmaps','standard_fonts','wasm']){
  for(const name of readdirSync('dist/'+dir)){
@@ -14,3 +14,11 @@ for(const dir of ['cmaps','standard_fonts','wasm']){
 }
 writeFileSync('dist/assets.json',JSON.stringify(assets))
 writeFileSync('dist/sw.js',readFileSync('sw.js','utf8').replace('__VERSION__',randomUUID()))
+const runtime='node_modules/@wllama/wllama/esm/'
+copyFileSync(runtime+'index.js','dist/runtime.js')
+copyFileSync(runtime+'wasm/wllama.wasm','dist/wllama.wasm')
+console.log('Runtime sizes',readFileSync('dist/runtime.js').length,readFileSync('dist/wllama.wasm').length)
+const runtimeModule=await import('./node_modules/@wllama/wllama/esm/index.js')
+if(!runtimeModule.Wllama?.prototype?.createChatCompletion)throw Error('Chat interface missing')
+await WebAssembly.compile(readFileSync('dist/wllama.wasm'))
+console.log('PASS runtime export and wasm compilation')

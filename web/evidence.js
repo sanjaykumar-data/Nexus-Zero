@@ -59,3 +59,42 @@ export function evaluate(docs,q){
  const differs=spec.numeric&&best.some(h=>h.accepted&&nums(h.body)!==nums(first.body))
  return {hits,answer:differs?'Different figures appear in matching passages. Check the dates and units before drawing a conclusion.':first.body+' [1]',quoted:!differs}
 }
+
+// Extractive, with page references retained even when comparing multiple files.
+export function research(docs,q){
+ const match=q.trim().match(/^(?:compare|ஒப்பிடு)\s*[:：]\s*(.+)/i)
+ if(match){
+  const hits=[],lines=[]
+  for(const doc of docs){
+   const result=evaluate([doc],match[1])
+   if(result.quoted){
+    hits.push(result.hits[0])
+    lines.push(doc.name+' ['+hits.length+'] — '+result.hits[0].body)
+   }else lines.push(doc.name+' — '+result.answer)
+  }
+  return {hits,answer:lines.join('\n\n'),label:'DOCUMENT COMPARISON'}
+ }
+ if(!/^(summarize|summarise|summary|சுருக்கம்|சுருக்கமாக கூறு)( the)?( pdf| document)?[.!?]?$/i.test(q.trim()))return evaluate(docs,q)
+ const hits=[]
+ for(const d of docs){
+  const freq=new Map(),rows=[]
+  for(const [i,page] of d.pages.entries()){
+   for(const body of page.split(/(?<=[.!?।])\s+|\n+/u)){
+    const tokens=new Set(query(body).keys)
+    if(tokens.size<3||body.length>600)continue
+    rows.push({tokens,body,page:i+1})
+    for(const t of tokens)freq.set(t,(freq.get(t)||0)+1)
+   }
+  }
+  const score=r=>[...r.tokens].reduce((n,t)=>n+Math.log1p(freq.get(t)),0)/Math.sqrt(r.tokens.size)
+  for(const row of rows)row.score=score(row)
+  const used=new Set()
+  for(const row of rows.sort((a,b)=>b.score-a.score)){
+   if(used.has(row.page)||hits.some(h=>h.body===row.body))continue
+   hits.push({doc:d.id,name:d.name,page:row.page,body:row.body})
+   used.add(row.page)
+   if(used.size>=3)break
+  }
+ }
+ return {hits,label:'KEY PASSAGES',answer:hits.map((h,i)=>h.body+' ['+(i+1)+']').join('\n\n')||'No suitable sentences found.'}
+}

@@ -1,5 +1,5 @@
 import {LocalLanguageModel} from './language.js'
-import {evaluate} from './evidence.js'
+import {research} from './evidence.js'
 import {derive,seal,unseal} from './vault.js'
 let key=null
 const temporary=new Map()
@@ -33,10 +33,10 @@ export async function unlock(password,create){
  key=candidate
  temporary.clear()
 }
-async function list(){
+async function list(scope){
  if(!key)return [...temporary.values(),...await transaction('readonly',s=>s.getAll())]
  const records=await transaction('readonly',s=>s.getAll(),secure)
- return Promise.all(records.filter(r=>r.id!=='vault').map(r=>unseal(key,r)))
+ return Promise.all(records.filter(r=>r.id!=='vault'&&(!scope||r.id===scope)).map(r=>unseal(key,r)))
 }
 async function index(file){
   if(file.size>25*1024*1024)throw Error('Choose a PDF under 25 MB.')
@@ -76,13 +76,15 @@ export async function api(url,options={}){
   }
   if(pathname.startsWith('/page/')){
     const [,,id,n]=pathname.split('/')
-    const doc=(await list()).find(d=>d.id===id)
+    const mode=key
+    const record=mode?await transaction('readonly',s=>s.get(id),secure):temporary.get(id)||await transaction('readonly',s=>s.get(id))
+    const doc=mode&&record?await unseal(mode,record):record
     if(!doc)throw Error('Document removed. Refresh the page.')
     return {text:doc.pages[n-1]}
   }
-  const docs=await list()
-  if(pathname==='/library')return {docs:docs.sort((a,b)=>b.time-a.time).map(d=>({...d,pages:d.pages.length}))}
   const scope=p.get('doc')
+  const docs=await list(scope)
+  if(pathname==='/library')return {docs:docs.sort((a,b)=>b.time-a.time).map(d=>({...d,pages:d.pages.length}))}
   const q=p.get('q')
   if(pathname==='/complete'){
     const lm=new LocalLanguageModel()
@@ -93,5 +95,5 @@ export async function api(url,options={}){
     }
     return {completion:lm.generate(q)}
   }
-  return evaluate(docs.filter(d=>!scope||scope===d.id),q)
+  return research(docs.filter(d=>!scope||scope===d.id),q)
 }

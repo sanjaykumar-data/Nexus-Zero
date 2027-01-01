@@ -29,3 +29,5 @@ On macOS or Linux run the pull command and then NEXUS_MODEL=qwen3:1.7b python ap
 ## Offline chat
 
 After the first installation and local model download, launch start-ai.bat and select Offline chat. General conversation uses the local Ollama chat endpoint and keeps up to four recent turns in page memory. PDFs remain separate. Use PDF search for document questions. The web edition under web/ uses its own trained ranking model. The desktop app uses SQLite search and optional Qwen. The Python tests use a simulated local model response. To disable Ollama cloud features set OLLAMA_NO_CLOUD=1 for the Ollama process and restart Ollama.
+
+The Windows launcher checks installed models first in the order qwen3:1.7b, qwen2.5:1.5b, qwen3:0.6b. It prompts before pulling a missing model. For chat without Ollama, open the web edition and choose Offline chat, Nexus Lite or Local GGUF. These are distinct from the Python edition.

@@ -4,8 +4,15 @@ const statusText=t=>$('status').textContent=t
 const node=(tag,t)=>{let n=document.createElement(tag);n.textContent=t;return n}
 let docs=[],revision=0
 import {api} from './library.js'
-let general=false, history=[]
+import {reply,loadFile,unload} from './assistant.js'
+let general=false, history=[],running
+function halt(){
+ running?.abort()
+ window.speechSynthesis?.cancel()
+}
+
 function reset(){
+ halt()
  history=[]
 
  revision++;$('chat').replaceChildren();$('hero').hidden=false;$('send').disabled=false
@@ -13,15 +20,16 @@ function reset(){
 }
 function render(){
  $('files').replaceChildren();$('count').textContent='LIBRARY  /  '+docs.length
- $('sample').hidden=$('drop').hidden=!!docs.length
+ $('sample').hidden=$('drop').hidden=general||!!docs.length
  $('title').textContent=docs.length?'What would you like to find?':'Explore your documents'
  $('intro').textContent=docs.length?'Use “quotes” to find an exact phrase. Select a result to read its page.':'Add a PDF to search its contents and open the exact page behind each result.'
+ if(general)describe()
  if(!docs.length)$('files').append(node('p','No PDFs added yet.'))
  for(let d of docs){
   let row=node('div',''),b=node('button',d.name),del=node('button','×')
   row.className='row';b.title=d.name+' · '+d.pages+' pages'
   if($('scope').value===d.id)b.className='active'
-  b.onclick=()=>{$('scope').value=d.id;render();$('side').classList.remove('open');$('query').focus()}
+  b.onclick=()=>{if(general)switchMode(false);$('scope').value=d.id;render();$('side').classList.remove('open');$('query').focus()}
   del.setAttribute('aria-label','Remove '+d.name)
   del.onclick=async()=>{if(confirm('Remove '+d.name+' and clear this conversation?')){
    try{await api('/library/'+d.id,{method:'DELETE'});reset();await refresh()}catch(e){statusText(e.message)}
@@ -46,6 +54,7 @@ $('sample').onclick=async()=>{
  if(docs.length)$('query').value='What was the turbine efficiency?'
 }
 async function upload(files){
+ if(general)switchMode(false)
  $('side').classList.remove('open')
  let errors=[]
  for(let f of files){
@@ -61,22 +70,37 @@ document.ondragleave=()=>$('ask').classList.remove('drag')
 document.ondrop=e=>{e.preventDefault();$('ask').classList.remove('drag');upload([...e.dataTransfer.files])}
 $('ask').onsubmit=async e=>{
  e.preventDefault()
+ if(!$('query').value.trim())return
  if(!general&&!docs.length){statusText('Add a PDF to start searching.');return}
- if($('send').disabled)return; const q=$('query').value.trim(),version=++revision
+ if($('send').disabled||running)return; const q=$('query').value.trim(),version=++revision
  $('send').disabled=true;statusText('Searching on this device…')
  try{
   if(general){
-   const session=await LanguageModel.create()
+   const engine=$('engine').value
+   const control=new AbortController()
+   running=control
+   const a=node('article',''),response=node('p','…')
+   const label=$('engine').selectedOptions[0].textContent
+   a.append(node('h2',q),node('small',label),response)
+   $('hero').hidden=true;$('chat').append(a);a.scrollIntoView()
+   $('stop').hidden=false;$('engine').disabled=$('choose').disabled=true
+   statusText('Working locally…')
    try{
-    const prompt=history.slice(-4).map(turn=>turn.join('\n')).join('\n')+'\nUser: '+q+'\nAssistant:'
-    const answer=await session.prompt(prompt,{signal:AbortSignal.timeout(120000)})
-    if(version!==revision)return
-    history.push(['User: '+q,'Assistant: '+answer.slice(-1200)])
-    $('hero').hidden=true
-    const a=node('article','')
-    a.append(node('h2',q),node('small','BROWSER AI · GENERAL CHAT'),node('p',answer),speaker(answer))
-    $('chat').append(a);a.scrollIntoView();$('query').value='';statusText('')
-   }finally{session.destroy()}
+    const result=await reply(engine,q,history,control.signal,part=>{response.textContent=part})
+    if(version!==revision||control.signal.aborted){response.textContent='Stopped';return}
+    history.push({...result,q});history=history.slice(-6)
+    response.textContent=result.text
+    const copy=node('button','Copy')
+    copy.onclick=async()=>{try{await navigator.clipboard.writeText(result.text);statusText('Copied')}catch{statusText('Select the text to copy it.')}}
+    a.append(speaker(result.text),copy)
+    $('query').value='';statusText('');$('query').focus()
+   }catch(e){
+    response.textContent=control.signal.aborted?'Stopped':'Could not answer. '+e.message
+   }finally{
+    if(running===control){
+     running=null;$('stop').hidden=true;$('engine').disabled=$('choose').disabled=false;statusText('')
+    }
+   }
    return
   }
   const result=await api('/search?'+new URLSearchParams({q,doc:$('scope').value}))
@@ -86,7 +110,7 @@ $('ask').onsubmit=async e=>{
   if(result.answer){
    const line=node('p',result.answer)
    if(result.quoted)line.className='quote'
-   a.append(node('small',result.quoted?'NEXUS EVIDENCE 3 · DIRECT QUOTE':'NEXUS EVIDENCE 3'),line,speaker(result.answer))
+   a.append(node('small',result.label||(result.quoted?'NEXUS EVIDENCE 4 · DIRECT QUOTE':'NEXUS EVIDENCE 4')),line,speaker(result.answer))
   }
   a.append(node('small',result.hits.length?'SOURCE PASSAGES':'No matches. Try another keyword or broaden your search.'))
   result.hits.forEach((h,i)=>{
@@ -119,22 +143,43 @@ if('serviceWorker' in navigator){
 }
 
 function switchMode(chat){
- if(chat===general)return; document.getElementById('draft').hidden=chat
+ if(chat===general)return; document.getElementById('pdfTools').hidden=chat
  reset(); general=chat
  $('pdfmode').classList.toggle('active',!chat)
  $('general').classList.toggle('active',chat)
  $('scope').hidden=$('plus').hidden=chat
- $('query').placeholder=chat?'Ask your local browser model…':'Ask a question in English or Tamil…'
+ $('modelbar').hidden=!chat;$('query').maxLength=chat?3000:500
+ $('query').placeholder=chat?'Message your offline assistant…':'Ask a question in English or Tamil…'
  render()
- if(chat){
-  $('drop').hidden=$('sample').hidden=true
-  $('title').textContent='Offline chat'
-  $('intro').textContent='Uses the built-in browser model. PDFs stay separate. Changing modes clears the conversation.'
- }
+ if(chat)describe()
+}
+function describe(){
+ const mode=$('engine').value
+ $('title').textContent=mode==='lite'?'What would you like to learn?':'Offline chat'
+ $('intro').textContent=mode==='lite'?'Try “What is machine learning?” then “தமிழில்”. For a summary, type “Summarize:” and paste text.':mode==='file'?'Choose a trusted GGUF chat file under 1.8 GB. It stays on this device for this tab.':'Uses the language model already installed by your browser.'
+ $('choose').hidden=mode!=='file'
 }
 $('pdfmode').onclick=()=>switchMode(false)
 $('general').onclick=()=>switchMode(true)
-globalThis.LanguageModel?.availability?.().then(state=>{$('general').hidden=state!=='available'}).catch(()=>{})
+$('engine').onchange=async()=>{
+ reset();describe()
+ if($('engine').value!=='file'){
+  $('choose').textContent='Load GGUF';await unload().catch(()=>{})
+ }
+}
+$('choose').onclick=()=>$('gguf').click()
+$('gguf').onchange=async()=>{
+ const file=$('gguf').files[0];$('gguf').value=''
+ if(!file)return
+ $('engine').disabled=$('choose').disabled=$('send').disabled=true
+ reset();$('send').disabled=true
+ statusText('Loading model on this device…')
+ try{await loadFile(file);$('choose').textContent='Replace GGUF';statusText('Ready · '+file.name)}
+ catch(e){statusText(e.message)}
+ finally{$('engine').disabled=$('choose').disabled=$('send').disabled=false}
+}
+$('stop').onclick=halt
+globalThis.LanguageModel?.availability?.().then(state=>{if(state==='available')$('engine').add(new Option('Browser AI','browser'))}).catch(()=>{})
 $('update').onclick=async()=>{
  try{
   const reg=await navigator.serviceWorker.getRegistration()
@@ -159,7 +204,7 @@ function speaker(text){
  return b
 }
 $('mic').onclick=()=>listen($('language').value,text=>{
- $('query').value=text.slice(0,500);statusText('Review the transcript before searching.')
+ $('query').value=text.slice(0,$('query').maxLength);statusText('Review the transcript before searching.')
 },statusText)
 $('draft').onclick=async()=>{
  const q=$('query').value.trim(),v=revision
@@ -176,6 +221,7 @@ $('draft').onclick=async()=>{
 }
 let lockedTimer,privateMode=false,create=false
 function lock(){
+ halt()
  window.speechSynthesis?.cancel()
  document.body.replaceChildren()
  location.reload()
@@ -212,4 +258,23 @@ $('unlock').onsubmit=async e=>{
   switchMode(false);reset();docs=[];render();await refresh()
  }catch(err){$('problem').textContent=err.message}
  finally{$('unlockBtn').disabled=false}
+}
+
+$('query').onkeydown=e=>{
+ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.pointerType!=='touch'){
+  e.preventDefault();$('ask').requestSubmit()
+ }
+}
+$('summary').onclick=()=>{
+ if(!docs.length)return statusText('Add a PDF first.')
+ if($('query').value.trim())return statusText('Clear the question before requesting key passages.')
+ $('query').value='Summary';$('ask').requestSubmit()
+}
+$('compare').onclick=()=>{
+ if(docs.length<2)return statusText('Add at least two PDFs to compare.')
+ $('scope').value='';render()
+ const text=$('query').value.trim()
+ if(!/^compare:/i.test(text))$('query').value='Compare: '+text
+ $('query').focus()
+ statusText('Enter a topic after Compare: and send.')
 }
