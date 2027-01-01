@@ -220,13 +220,29 @@ for(const [aliases] of topics.slice(1)){
   }
  }
 }
+// Only cache paths in the bundled question trie, never arbitrary typing.
+const completionCache=new Map()
 export function predict(prefix){
  let s=prefix.trimStart().normalize().toLowerCase()
+ if(s.length>=3&&!ta(s)&&!prefixes.has(s)&&prefixes.has('what is '+s)){
+  let term=predict('what is '+s).slice(8,-1)
+  for(let i=s.length;i<term.length;i++){
+   if(term[i]===' '&&prefixes.get('what is '+term.slice(0,i))?.has('?')){
+    term=term.slice(0,i)
+    break
+   }
+  }
+  return term+' na enna?'
+ }
  if(!prefixes.has(s))return ''
+ const path=[]
  while(prefixes.has(s)){
+  if(completionCache.has(s)){s=completionCache.get(s);break}
+  path.push(s)
   const row=counts.get(s.slice(-2))
   s+=choose(s,prefixes.get(s),row)
  }
+ for(const p of path)completionCache.set(p,s)
  return s
 }
 

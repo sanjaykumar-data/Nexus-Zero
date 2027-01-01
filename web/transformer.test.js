@@ -20,8 +20,8 @@ train(topics.map(r=>r[0].replaceAll('|','\n')).join('\n').toLowerCase())
 for(const g of groups){
  const s=g.filter((_,i)=>i%10===0).join('\n').toLowerCase()
  let hits=0,base=0,total=0
- for(let i=24;i<s.length;i++){
-  const p=logits(s.slice(i-24,i))
+ for(let i=32;i<s.length;i++){
+  const p=logits(s.slice(i-32,i))
   assert.ok(p.every(Number.isFinite))
   hits+=Number(model[0][p.indexOf(Math.max(...p))]===s[i])
   const row=seen.get(s.slice(i-2,i))
@@ -33,3 +33,7 @@ for(const g of groups){
 }
 assert.match(predict('what is '),/^what is .+\?$/)
 assert.equal(predict('private unknown text'),'')
+assert.equal(predict('pyth'),'python na enna?')
+assert.equal(predict('mach'),'machine learning na enna?')
+assert.equal(predict('pyth'),predict('PYTH'))
+assert.ok(predict('python p').startsWith('python p'))
