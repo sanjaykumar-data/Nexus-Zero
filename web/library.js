@@ -126,3 +126,43 @@ export async function memory(action,turns=[]){
  if(action==='forget')return transaction('readwrite',s=>s.delete(id),secure)
  throw Error('Send a message first.')
 }
+
+// Separate stores for regular and encrypted chats. One indexed record per turn.
+function chatDB(){
+ return key?'nexus-chats-vault':'nexus-chats-local'
+}
+function range(prefix){
+ return IDBKeyRange.bound(prefix,prefix+'\uffff')
+}
+export async function threads(){
+ const active=key
+ const rows=await transaction('readonly',s=>s.getAll(range('title/')),chatDB())
+ const items=await Promise.all(rows.map(async r=>active?unseal(active,r):r.data))
+ return items.sort((a,b)=>b.time-a.time)
+}
+export async function readThread(id){
+ const active=key
+ const rows=await transaction('readonly',s=>s.getAll(range('turn/'+id+'/')),chatDB())
+ return Promise.all(rows.map(r=>active?unseal(active,r):r.data))
+}
+export async function deleteThread(id){
+ return transaction('readwrite',s=>{
+  s.delete('title/'+id)
+  return s.delete(range('turn/'+id+'/'))
+ },chatDB())
+}
+export async function appendChat(id,title,turns,existing){
+ const active=key,db=chatDB(),time=Date.now()
+ const pack=(id,data)=>active?seal(active,id,data):{id,data}
+ const meta=await pack('title/'+id,{id,title:title.slice(0,100),time})
+ const records=await Promise.all(turns.map((turn,i)=>pack('turn/'+id+'/'+String(existing+i).padStart(12,'0'),turn)))
+ return transaction('readwrite',s=>{
+  const count=s.count(range('turn/'+id+'/'))
+  count.onsuccess=()=>{
+   if(count.result!==existing){s.transaction.abort();return}
+   for(const r of records)s.add(r)
+   s.put(meta)
+  }
+  return count
+ },db)
+}

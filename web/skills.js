@@ -17,7 +17,7 @@ export function tools(input,now,history){
   const found=history.slice().reverse().find(x=>x.name)?.name
   return {text:found||(ta?'இந்த உரையாடலில் பெயர் கிடைக்கவில்லை.':'I don’t have your name in this chat.')}
  }
- const expr=q.replace(/^(?:calculate|solve|what is|கணக்கிடு)\s*:?\s*/i,'').replace(/×/g,'*').replace(/÷/g,'/').replace(/=$/,'').trim().toLowerCase()
+ const expr=spokenMath(q)
  if(expr.length>180||!/^([0-9.+*/^()\s-]|ans)+$/.test(expr)||!/[+*/^()-]/.test(expr))return
  const tokens=expr.match(/ans|\d*\.\d+|\d+|\S/g)||[]
  let i=0
@@ -59,4 +59,26 @@ function linear(input,ta){
  const move=b?(ta?'இருபுறமும் ':'On both sides, ')+(b>0?(ta?'கழிக்கவும் ':'subtract '):(ta?'கூட்டவும் ':'add '))+Math.abs(b)+'\n':''
  const value=n%a?(a<0?-n:n)+'/'+Math.abs(a)+' ≈ '+Number(number.toPrecision(9)):String(number)
  return {source,number,text:move+a+'x = '+n+'\n'+(ta?'இருபுறமும் வகுக்கவும் ':'Divide both sides by ')+a+'\nx = '+value}
+}
+
+function spokenMath(input){
+ let s=input.toLowerCase().replace(/[௦-௯]/g,c=>String(c.charCodeAt(0)-0xbe6))
+  .replace(/^(?:please\s+)?(?:calculate|solve|what is|what's|கணக்கிடு|கூட்டு|இது)\s*:?\s*/,'')
+  .replace(/(?:எவ்வளவு|எவ்ளோ|என்ன|சொல்லு|எவளோ|evlo|enna|answer|=)\s*$/,'').trim()
+ const command=s.match(/^(multiply|add|divide|subtract|மல்டிப்ளை|மல்டிபிளை|பெருக்கு|மல்டிப்லை)\s+/)
+ if(command)s=s.slice(command[0].length)
+ const digits={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,ஒன்று:1,இரண்டு:2,ரெண்டு:2,மூன்று:3,நான்கு:4,ஐந்து:5,ஆறு:6,ஏழு:7,எட்டு:8,ஒன்பது:9,பத்து:10}
+ s=s.replace(/[\p{L}\p{M}]+/gu,w=>Object.hasOwn(digits,w)?String(digits[w]):w)
+ if(command){
+  const op=command[1]
+  if(op==='subtract'&&/^\d+(?:\.\d+)? from \d+(?:\.\d+)?$/.test(s))return s.split(' from ').reverse().join('-')
+  const symbol=op==='add'?'+':op==='divide'?'/':op==='subtract'?'-':'*'
+  s=s.replace(/\s+(?:and|by|with|மற்றும்)\s+|,\s*/g,symbol)
+ }
+ return s.replace(/multiplied by|multiply by|multiply|times|into|மல்டிப்ளை|மல்டிபிளை|பெருக்கல்|பெருக்கு|இன்டு|×|✕/g,'*')
+ .replace(/divided by|divide by|divide|வகுத்தல்|வகுத்து|÷/g,'/')
+ .replace(/plus|பிளஸ்|ப்ளஸ்|கூட்டல்|கூட்டு/g,'+')
+ .replace(/minus|மைனஸ்|கழித்தல்|−/g,'-')
+ .replace(/(\d|\))\s*x\s*(?=[(\d])/g,'$1*')
+ .replace(/(\d|\))\s*\(/g,'$1*(').trim()
 }

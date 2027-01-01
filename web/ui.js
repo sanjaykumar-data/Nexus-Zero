@@ -4,8 +4,9 @@ const $=id=>document.getElementById(id)
 const statusText=t=>$('status').textContent=t
 const node=(tag,t)=>{let n=document.createElement(tag);n.textContent=t;return n}
 let docs=[],revision=0
-import {api,memory} from './library.js'
+import {api,memory,appendChat,readThread,deleteThread,threads} from './library.js'
 import {predict,reply,loadFile,unload,greeting} from './assistant.js'
+let thread=null,saved=0
 let privateMode=false,general=false, history=[],running
 function halt(){
  running?.abort()
@@ -13,6 +14,8 @@ function halt(){
 }
 
 function reset(){
+ thread=null;saved=0
+ document.querySelectorAll(".thread.selected").forEach(row=>row.classList.remove("selected"))
  $('hint').hidden=true
  halt()
  history=[]
@@ -97,13 +100,23 @@ $('ask').onsubmit=async e=>{
    try{
     const result=direct??await reply(engine,q,history,control.signal,part=>{response.textContent=part})
     if(version!==revision||control.signal.aborted){response.textContent='Stopped';return}
-    history.push({...result,q});history=history.slice(-30)
+    history.push({...result,q})
     response.textContent=result.text
     const copy=node('button','Copy')
     copy.onclick=async()=>{try{await navigator.clipboard.writeText(result.text);statusText('Copied')}catch{statusText('Select the text to copy it.')}}
     a.append(speaker(result.text),copy)
     if($('query').value.trim()===q)$('query').value=''
     statusText('');$('query').focus()
+    if(!$('temporary').checked){
+     try{
+      thread??=crypto.randomUUID()
+      await appendChat(thread,history[0].q,history.slice(saved),saved)
+      if(version===revision){saved=history.length;chatNotice()}
+      refreshChats()
+     }catch{
+      if(version===revision)$('saving').textContent='Not saved · Check browser storage or reopen this chat if changed in another tab.'
+     }
+    }
    }catch(e){
     response.textContent=control.signal.aborted?'Stopped':'Could not answer. '+e.message
    }finally{
@@ -167,9 +180,10 @@ function switchMode(chat,keep=false){
  if(chat===general)return; document.getElementById('pdfTools').hidden=chat
  const draft=$('query').value
  if(!keep)reset()
- else {history=[];halt()}
+ else {history=[];thread=null;saved=0;halt()}
  general=chat
  $('mem').hidden=!chat||!privateMode
+ chatNotice()
  $('query').value=draft
  $('send').setAttribute('aria-label',chat?'Send message':'Search')
  $('query').setAttribute('aria-label',chat?'Message':'Question')
@@ -267,7 +281,7 @@ $('lock').onclick=async()=>{
  try{
   create=!(await vaultExists())
   $('vaultTitle').textContent=create?'Create encrypted vault':'Unlock vault'
-  $('details').textContent='Only PDFs added inside this vault are saved encrypted. Auto-lock after 5 minutes of inactivity.'
+  $('details').textContent='New chats and PDFs here are encrypted. Previous local chats stay outside the vault. Auto-lock after 5 minutes of inactivity.'
   $('problem').textContent=''
   $('repeat').hidden=!create;$('repeat').required=create
   $('unlockBtn').textContent=create?'Create vault':'Unlock'
@@ -283,7 +297,7 @@ $('unlock').onsubmit=async e=>{
  try{
   await unlock($('secret').value,create)
   window.speechSynthesis?.cancel()
-  privateMode=true;activity();$('safe').close();$('lock').textContent='Lock vault'
+  privateMode=true;$('threads').replaceChildren();$('filter').value='';chatNotice();refreshChats();activity();$('safe').close();$('lock').textContent='Lock vault'
   $('policy').textContent='Vault open · Encrypted storage · Auto-lock after 5 minutes.'
   switchMode(false);reset();docs=[];render();await refresh()
  }catch(err){$('problem').textContent=err.message}
@@ -346,3 +360,62 @@ for(const action of ['save','restore','forget']){
   }catch(e){statusText(e.message)}
  }
 }
+let listVersion=0
+async function refreshChats(){
+ const current=++listVersion
+ try{
+  const items=await threads()
+  if(current!==listVersion)return
+  const box=$('threads');box.replaceChildren()
+  const filter=$('filter').value.trim().toLowerCase()
+  for(const item of items){
+   if(!item.title.toLowerCase().includes(filter))continue
+   const row=node('div',''),open=node('button',item.title),del=node('button','×')
+   row.className='thread'+(item.id===thread?' selected':'')
+   open.title=item.title+' · '+new Date(item.time).toLocaleString()
+   del.setAttribute('aria-label','Delete chat '+item.title)
+   open.onclick=async()=>{
+    if($('send').disabled||running)return
+    const v=revision
+    try{
+     const turns=await readThread(item.id)
+     if(v!==revision||!turns.length)return
+     if(!general)switchMode(true)
+     reset();thread=item.id;history=turns;saved=turns.length
+     $('temporary').checked=false;chatNotice()
+     $('hero').hidden=true
+     for(const turn of turns){
+      const a=node('article','')
+      a.append(node('h2',turn.q),node('small',turn.source||'Saved chat'),node('p',turn.text),speaker(turn.text))
+      $('chat').append(a)
+     }
+     $('side').classList.remove('open');$('chat').lastChild.scrollIntoView()
+     $('query').focus();refreshChats()
+    }catch{statusText('Could not open this chat.')}
+   }
+   del.onclick=async()=>{
+    if(running||!confirm('Permanently delete this conversation from this browser?'))return
+    try{await deleteThread(item.id);if(thread===item.id)reset();await refreshChats()}
+    catch{statusText('Could not delete this chat.')}
+   }
+   row.append(open,del);box.append(row)
+  }
+  if(!box.children.length)box.append(node('small',filter?'No matching chats':'No saved conversations'))
+ }catch{if(current===listVersion)$('threads').textContent='History unavailable in this browser.'}
+}
+function chatNotice(){
+ $('saving').textContent=$('temporary').checked?'Temporary · Not saved':privateMode?'Autosave · Encrypted vault':'Autosave · This browser · Unencrypted'
+}
+$('temporary').onchange=()=>{
+ if(running||history.length&&!confirm('Start a new conversation? Saved chats will remain in history.')){
+  $('temporary').checked=!$('temporary').checked;return
+ }
+ reset();chatNotice();refreshChats()
+}
+$('newChat').onclick=()=>{
+ if(!general)switchMode(true)
+ reset();chatNotice();refreshChats();$('side').classList.remove('open');$('query').focus()
+}
+$('filter').oninput=refreshChats
+chatNotice()
+refreshChats()
