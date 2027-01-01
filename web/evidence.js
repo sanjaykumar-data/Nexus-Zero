@@ -1,3 +1,4 @@
+import {rankWeights} from './rank.js'
 import net from './neural.js'
 export function logit(inputs){
  let a=inputs
@@ -23,14 +24,17 @@ export function evaluate(docs,q){
      if(!x[0])continue
      const prior=x.reduce((z,f,j)=>z+f*model.weights[j],model.bias)
      const tamil=/[\u0b80-\u0bff]/u.test(q+body)
-     const score=tamil?prior:logit(neuralFeatures(spec,body,x))
-     const accepted=(tamil?prior>=0.6&&x[0]>=0.6:(score>=0.25&&x[0]>=0.35||prior>=0.6&&x[0]>=0.6))&&!x[6]&&!x[5]&&!x[8]
-     if(!top||(accepted&&!top.accepted)||(accepted===top.accepted&&score>top.score))top={body,score,doc:doc.id,name:doc.name,page:i+1,
+     const vector=neuralFeatures(spec,body,x)
+     const relevance=vector.reduce((z,v,j)=>z+v*rankWeights[j],0)
+     const raw=tamil?prior:logit(vector)
+     const score=raw+(tamil?0.35:0)*relevance
+     const accepted=(tamil?prior>=0.6&&x[0]>=0.6:(raw>=0.25&&x[0]>=0.35||prior>=0.6&&x[0]>=0.6))&&!x[6]&&!x[5]&&!x[8]
+     if(!top||(accepted&&!top.accepted)||(accepted===top.accepted&&score>top.score))top={body,score,relevance,doc:doc.id,name:doc.name,page:i+1,
        accepted}
    }
    if(top)best.push(top)
  })
- best.sort((a,b)=>Number(b.accepted)-Number(a.accepted)||b.score-a.score)
+ best.sort((a,b)=>Number(b.accepted)-Number(a.accepted)||(b.score+0.10*b.relevance)-(a.score+0.10*a.relevance))
  const hits=best.slice(0,5)
  const first=hits[0]
  if(!first?.accepted)return {hits,answer:'No strong evidence found. Try a more specific question.'}

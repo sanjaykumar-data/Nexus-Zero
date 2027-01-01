@@ -1,8 +1,8 @@
-# Nexus Evidence 2
+# Nexus Evidence 3
 
 Open https://nexus-zero-beta.vercel.app/ once online. Wait for Offline ready. Then disconnect and use the same profile and address. After an update reopen the page. Check updates uses the network to check for revised app files. It never uploads training data. Offline chat is shown only if a built-in browser language model is already available. It receives typed chat and up to four previous chat turns, separate from PDF evidence. For Windows Qwen chat see ../python_app.
 
-Extracted text and filenames persist in unencrypted IndexedDB. Anyone using the same browser profile may read them. Clearing site data or browser eviction may remove the library and offline cache. For sensitive work disconnect before selecting documents. No user PDFs, browsing history or chat logs are used to train the packaged classifier.
+In versions 1 and 2, extracted text and filenames persisted in unencrypted IndexedDB. See version 3 below for the current storage policy. Anyone using the same browser profile may read them. Clearing site data or browser eviction may remove the library and offline cache. For sensitive work disconnect before selecting documents. No user PDFs, browsing history or chat logs are used to train the packaged classifier.
 
 ## Rebuild and update
 
@@ -29,3 +29,29 @@ The neural model ranks sentences using 26 lexical, phrase, numeric and answer-ty
 SQuAD 1.1 by Rajpurkar, Zhang, Lopyrev and Liang, Stanford, based on Wikipedia. [Source and license](https://rajpurkar.github.io/SQuAD-explorer/). The derived neural weights are provided under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Text was segmented and converted to feature vectors and labels indicating answer-string occurrence. Corpus not redistributed.
 
 Custom development split of the English dev set. Articles with zero-based index divisible by five were reserved for development. 8,046 training questions produced 41,587 candidate pairs. Of 2,524 remaining questions, the highest-scoring sentence contained a reference string 2,042 times versus 1,997 for the baseline. With abstention, 1,682 direct quotes were returned and 1,461 contained a reference string. Model and thresholds were selected using this split. These are internal diagnostics on supplied paragraphs, not independent benchmark scores or full PDF accuracy. Substring checks can count incidental matches. No broad Tamil or generative quality benchmark has been run.
+
+## Version 3 — offline controls and bilingual reranking
+
+The deployed web/ app now starts in temporary storage. Plaintext IndexedDB documents from earlier versions remain accessible outside the vault. Open Vault before adding sensitive PDFs. Opening it clears temporary documents and the current conversation in this tab. To move older files, keep originals, add them to the vault, verify by locking and reopening, then remove earlier copies separately. No automatic migration or secure deletion. A passphrase of 12 or more characters is required. Use a long unique passphrase. Losing it or clearing browser storage loses access. Lock each open tab before leaving the device.
+
+Vault encrypts extracted text and filenames using browser Web Crypto AES-256-GCM with fresh 96-bit IVs, record ID binding and PBKDF2-SHA256 with 600,000 iterations and a random 16-byte salt. File digests, count and approximate sizes remain visible. It does not protect original files, the separate Python SQLite database, unlocked sessions, malicious extensions, compromised updates or the operating system. Lock reloads the page. Idle timer targets five minutes and can be delayed by suspended tabs. No independent audit.
+
+Choose EN or Tamil and press Mic to dictate on devices with a matching installed local speech engine. Review and send manually. Read aloud uses installed local voices only. No remote fallback. Local word completion learns a variable-order word model from the first 250,000 characters in the selected document scope at request time. Enter a seed phrase, then choose Complete text from PDFs. Counts stay in memory. Generated continuations are not verified quotations. Browser and Python chat still use separate optional models.
+
+### Pairwise training
+
+Use the above SQuAD file and only the two ancient Tamil text lines from [Thiruvalluvar's 1,330 couplets](https://github.com/tk120404/thirukkural/blob/master/thirukkural.json). Exclude commentary and translations. With thirukkural.json saved locally run the following from web/ in a POSIX shell.
+
+    node -e "console.log(JSON.stringify(require('./thirukkural.json').kural.map(k=>k.Line1+' '+k.Line2)))" > tamil.json
+    node pairs.mjs dev-v1.1.json tamil.json pairs.bin
+    node tamil.mjs tamil-extra.bin
+    cat pairs.bin tamil-extra.bin > combined.bin
+    python fit_rank.py combined.bin
+    node evaluate.mjs dev-v1.1.json
+    node test.js
+    node version3.test.js
+    node crypto.test.js
+    npm run build
+    node offline.test.js
+
+Do not commit raw corpora, temporary binaries or private documents. The new derived rank weights are distributed under CC BY-SA 4.0 with the SQuAD attribution above. Training uses 8,045 English questions, 2,128 synthetic verse queries and 1,040 Tamil field queries, each compared with 96 alternatives. Another 120,000 template-generated Tamil queries produce 360,000 comparisons. In total 1,436,448 pairwise training records. These are correlated examples and include easy negatives. They are not unique human-labelled questions. The new pairwise logistic model reranks across pages and contributes to Tamil sentence ranking. English sentence selection within a page retains the v2 classifier. The earlier English diagnostics remain unchanged. Twenty synthetic Tamil checks cover field selection in two-page fixtures, not general Tamil comprehension.

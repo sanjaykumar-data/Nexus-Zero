@@ -1,7 +1,12 @@
+import {LocalLanguageModel} from './language.js'
 import {evaluate} from './evidence.js'
-function transaction(mode, action){
+import {derive,seal,unseal} from './vault.js'
+let key=null
+const temporary=new Map()
+const legacy='nexus-zero-web',secure='nexus-zero-vault'
+function transaction(mode, action,dbName=legacy){
   return new Promise((resolve,reject)=>{
-    const open=indexedDB.open('nexus-zero-web',1)
+    const open=indexedDB.open(dbName,1)
     open.onupgradeneeded=()=>open.result.createObjectStore('docs',{keyPath:'id'})
     open.onerror=()=>reject(open.error)
     open.onsuccess=()=>{
@@ -12,11 +17,32 @@ function transaction(mode, action){
     }
   })
 }
+const metadata=()=>transaction('readonly',s=>s.get('vault'),secure)
+export async function vaultExists(){return !!(await metadata())}
+export async function unlock(password,create){
+ const meta=await metadata()
+ if(create===!!meta)throw Error('Vault changed. Reopen this window.')
+ const salt=meta?.salt||crypto.getRandomValues(new Uint8Array(16))
+ const candidate=await derive(password,salt)
+ if(meta){
+  try{await unseal(candidate,meta)}catch{throw Error('Wrong passphrase or unreadable vault.')}
+ }else{
+  const check=await seal(candidate,'vault','Nexus Zero')
+  await transaction('readwrite',s=>s.add({...check,salt}),secure)
+ }
+ key=candidate
+ temporary.clear()
+}
+async function list(){
+ if(!key)return [...temporary.values(),...await transaction('readonly',s=>s.getAll())]
+ const records=await transaction('readonly',s=>s.getAll(),secure)
+ return Promise.all(records.filter(r=>r.id!=='vault').map(r=>unseal(key,r)))
+}
 async function index(file){
   if(file.size>25*1024*1024)throw Error('Choose a PDF under 25 MB.')
   const data=await file.arrayBuffer()
   const id=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),n=>n.toString(16).padStart(2,'0')).join('')
-  if(await transaction('readonly',s=>s.getKey(id)))throw Error('Already in your library.')
+  const current=key; if((!key&&temporary.has(id))||await transaction('readonly',s=>s.getKey(id),key?secure:legacy))throw Error('Already in your library.')
   const pdfjs=await import('./build/pdf.min.mjs')
   pdfjs.GlobalWorkerOptions.workerSrc='/build/pdf.worker.min.mjs'
   const task=pdfjs.getDocument({data,cMapUrl:'/cmaps/',cMapPacked:true,standardFontDataUrl:'/standard_fonts/',wasmUrl:'/wasm/',isEvalSupported:false,useWorkerFetch:true})
@@ -32,22 +58,40 @@ async function index(file){
     }
   }finally{await task.destroy()}
   if(!pages.some(Boolean))throw Error('No text found. Use OCR first.')
-  return transaction('readwrite',s=>s.add({id,name:file.name,pages,time:Date.now()}))
+  if(current!==key)throw Error('Storage changed. Add this file again.')
+  const doc={id,name:file.name,pages,time:Date.now()}
+  if(!key){temporary.set(id,doc);return id}
+  const encrypted=await seal(key,id,doc)
+  return transaction('readwrite',s=>s.add(encrypted),secure)
 }
 
 export async function api(url,options={}){
   const {pathname,searchParams:p}=new URL(url,location.origin)
   if(options.method==='PUT')return index(options.body)
-  if(options.method==='DELETE')return transaction('readwrite',s=>s.delete(pathname.split('/')[2]))
+  if(options.method==='DELETE'){
+    const id=pathname.split('/')[2]
+    if(!/^[a-f0-9]{64}$/.test(id))throw Error('Invalid document.')
+    if(!key&&temporary.delete(id))return
+    return transaction('readwrite',s=>s.delete(id),key?secure:legacy)
+  }
   if(pathname.startsWith('/page/')){
     const [,,id,n]=pathname.split('/')
-    const doc=await transaction('readonly',s=>s.get(id))
+    const doc=(await list()).find(d=>d.id===id)
     if(!doc)throw Error('Document removed. Refresh the page.')
     return {text:doc.pages[n-1]}
   }
-  const docs=await transaction('readonly',s=>s.getAll())
+  const docs=await list()
   if(pathname==='/library')return {docs:docs.sort((a,b)=>b.time-a.time).map(d=>({...d,pages:d.pages.length}))}
   const scope=p.get('doc')
   const q=p.get('q')
+  if(pathname==='/complete'){
+    const lm=new LocalLanguageModel()
+    let remaining=250000
+    for(const d of docs.filter(d=>!scope||scope===d.id))for(const page of d.pages){
+      if(remaining<=0)break
+      lm.learn(page.slice(0,remaining));remaining-=page.length
+    }
+    return {completion:lm.generate(q)}
+  }
   return evaluate(docs.filter(d=>!scope||scope===d.id),q)
 }

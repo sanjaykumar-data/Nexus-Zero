@@ -74,7 +74,7 @@ $('ask').onsubmit=async e=>{
     history.push(['User: '+q,'Assistant: '+answer.slice(-1200)])
     $('hero').hidden=true
     const a=node('article','')
-    a.append(node('h2',q),node('small','BROWSER AI · GENERAL CHAT'),node('p',answer))
+    a.append(node('h2',q),node('small','BROWSER AI · GENERAL CHAT'),node('p',answer),speaker(answer))
     $('chat').append(a);a.scrollIntoView();$('query').value='';statusText('')
    }finally{session.destroy()}
    return
@@ -86,7 +86,7 @@ $('ask').onsubmit=async e=>{
   if(result.answer){
    const line=node('p',result.answer)
    if(result.quoted)line.className='quote'
-   a.append(node('small',result.quoted?'NEXUS EVIDENCE 2 · DIRECT QUOTE':'NEXUS EVIDENCE 2'),line)
+   a.append(node('small',result.quoted?'NEXUS EVIDENCE 3 · DIRECT QUOTE':'NEXUS EVIDENCE 3'),line,speaker(result.answer))
   }
   a.append(node('small',result.hits.length?'SOURCE PASSAGES':'No matches. Try another keyword or broaden your search.'))
   result.hits.forEach((h,i)=>{
@@ -119,7 +119,7 @@ if('serviceWorker' in navigator){
 }
 
 function switchMode(chat){
- if(chat===general)return
+ if(chat===general)return; document.getElementById('draft').hidden=chat
  reset(); general=chat
  $('pdfmode').classList.toggle('active',!chat)
  $('general').classList.toggle('active',chat)
@@ -149,4 +149,67 @@ $('update').onclick=async()=>{
     if(worker.state==='redundant')statusText('Update failed. Previous version retained.')
   })
  }catch{statusText('Connect to the internet to check for updates.')}
+}
+
+import {vaultExists,unlock} from './library.js'
+import {read,listen} from './voice.js'
+function speaker(text){
+ const b=node('button','Read aloud')
+ b.className='dim';b.onclick=()=>read(text,statusText)
+ return b
+}
+$('mic').onclick=()=>listen($('language').value,text=>{
+ $('query').value=text.slice(0,500);statusText('Review the transcript before searching.')
+},statusText)
+$('draft').onclick=async()=>{
+ const q=$('query').value.trim(),v=revision
+ if(!docs.length||!q)return statusText('Add a text PDF and type the opening word or two.')
+ try{
+  const {completion}=await api('/complete?'+new URLSearchParams({q,doc:$('scope').value}))
+  if(v!==revision)return
+  if(!completion)return statusText('No continuation found. Try words from the document.')
+  $('hero').hidden=true
+  const a=node('article','')
+  a.append(node('small','LOCAL WORD MODEL · GENERATED TEXT, CHECK AGAINST SOURCE'),node('p',q+' '+completion),speaker(q+' '+completion))
+  $('chat').append(a);a.scrollIntoView();statusText('')
+ }catch(e){statusText(e.message)}
+}
+let lockedTimer,privateMode=false,create=false
+function lock(){
+ window.speechSynthesis?.cancel()
+ document.body.replaceChildren()
+ location.reload()
+}
+function activity(){
+ if(privateMode){clearTimeout(lockedTimer);lockedTimer=setTimeout(lock,300000)}
+}
+for(const type of ['pointerdown','keydown','scroll'])document.addEventListener(type,activity,{passive:true})
+addEventListener('pagehide',()=>{if(privateMode)document.body.replaceChildren()})
+addEventListener('pageshow',e=>{if(e.persisted&&privateMode)location.reload()})
+$('lock').onclick=async()=>{
+ if(privateMode)return lock()
+ try{
+  create=!(await vaultExists())
+  $('vaultTitle').textContent=create?'Create encrypted vault':'Unlock vault'
+  $('details').textContent='Only PDFs added inside this vault are saved encrypted. Auto-lock after 5 minutes of inactivity.'
+  $('problem').textContent=''
+  $('repeat').hidden=!create;$('repeat').required=create
+  $('unlockBtn').textContent=create?'Create vault':'Unlock'
+  $('safe').showModal()
+ }catch{statusText('Browser storage unavailable.')}
+}
+$('cancel').onclick=()=>$('safe').close()
+$('safe').onclose=()=>$('unlock').reset()
+$('unlock').onsubmit=async e=>{
+ e.preventDefault()
+ if(create&&$('secret').value!==$('repeat').value){$('problem').textContent='Passphrases differ.';return}
+ $('unlockBtn').disabled=true
+ try{
+  await unlock($('secret').value,create)
+  window.speechSynthesis?.cancel()
+  privateMode=true;activity();$('safe').close();$('lock').textContent='Lock vault'
+  $('policy').textContent='Vault open · Encrypted storage · Auto-lock after 5 minutes.'
+  switchMode(false);reset();docs=[];render();await refresh()
+ }catch(err){$('problem').textContent=err.message}
+ finally{$('unlockBtn').disabled=false}
 }
