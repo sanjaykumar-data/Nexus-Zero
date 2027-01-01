@@ -4,15 +4,16 @@ const $=id=>document.getElementById(id)
 const statusText=t=>$('status').textContent=t
 const node=(tag,t)=>{let n=document.createElement(tag);n.textContent=t;return n}
 let docs=[],revision=0
-import {api} from './library.js'
-import {reply,loadFile,unload,greeting} from './assistant.js'
-let general=false, history=[],running
+import {api,memory} from './library.js'
+import {predict,reply,loadFile,unload,greeting} from './assistant.js'
+let privateMode=false,general=false, history=[],running
 function halt(){
  running?.abort()
  window.speechSynthesis?.cancel()
 }
 
 function reset(){
+ $('hint').hidden=true
  halt()
  history=[]
 
@@ -80,6 +81,7 @@ $('ask').onsubmit=async e=>{
   switchMode(true,true)
  }
  const version=++revision
+ $('hint').hidden=true
  $('send').disabled=true;statusText('Searching on this device…')
  try{
   if(general){
@@ -95,7 +97,7 @@ $('ask').onsubmit=async e=>{
    try{
     const result=direct??await reply(engine,q,history,control.signal,part=>{response.textContent=part})
     if(version!==revision||control.signal.aborted){response.textContent='Stopped';return}
-    history.push({...result,q});history=history.slice(-6)
+    history.push({...result,q});history=history.slice(-30)
     response.textContent=result.text
     const copy=node('button','Copy')
     copy.onclick=async()=>{try{await navigator.clipboard.writeText(result.text);statusText('Copied')}catch{statusText('Select the text to copy it.')}}
@@ -167,6 +169,7 @@ function switchMode(chat,keep=false){
  if(!keep)reset()
  else {history=[];halt()}
  general=chat
+ $('mem').hidden=!chat||!privateMode
  $('query').value=draft
  $('send').setAttribute('aria-label',chat?'Send message':'Search')
  $('query').setAttribute('aria-label',chat?'Message':'Question')
@@ -246,7 +249,7 @@ $('draft').onclick=async()=>{
   $('chat').append(a);a.scrollIntoView();statusText('')
  }catch(e){statusText(e.message)}
 }
-let lockedTimer,privateMode=false,create=false
+let lockedTimer,create=false
 function lock(){
  halt()
  window.speechSynthesis?.cancel()
@@ -304,4 +307,42 @@ $('compare').onclick=()=>{
  if(!/^compare:/i.test(text))$('query').value='Compare: '+text
  $('query').focus()
  statusText('Enter a topic after Compare: and send.')
+}
+
+$('query').addEventListener('input',()=>{
+ const suggestion=general&&$('engine').value==='lite'?predict($('query').value):''
+ $('hint').hidden=!suggestion
+ $('hint').textContent=suggestion
+})
+$('hint').onclick=()=>{
+ $('query').value=$('hint').textContent
+ $('hint').hidden=true
+ $('query').focus()
+}
+for(const action of ['save','restore','forget']){
+ $(action).onclick=async()=>{
+  if(!general||!privateMode||$('send').disabled)return
+  const version=revision
+  try{
+   if(action==='forget'&&!confirm('Delete the saved chat? The current screen stays open.'))return
+   if(action==='save'&&history.length&&(await memory('restore')).length&&!confirm('Replace your saved chat?'))return
+   if(version!==revision)return
+   const turns=await memory(action,history)
+   if(version!==revision)return
+   if(action==='restore'){
+    if(!turns.length)return statusText('No saved chat.')
+    if(history.length&&!confirm('Replace the current conversation?'))return
+    reset()
+    history=turns
+    $('hero').hidden=true
+    for(const turn of turns){
+     const a=node('article','')
+     a.append(node('h2',turn.q),node('small','Saved chat'),node('p',turn.text))
+     $('chat').append(a)
+    }
+    $('chat').lastChild.scrollIntoView()
+   }
+   statusText({restore:'Chat restored',save:'Chat saved in Vault',forget:'Saved chat removed'}[action])
+  }catch(e){statusText(e.message)}
+ }
 }

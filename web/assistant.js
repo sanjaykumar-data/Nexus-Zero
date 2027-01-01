@@ -29,7 +29,22 @@ function intentOf(text){
   const cosine=overlap/Math.sqrt(norm*row.norm)
   if(cosine>score){score=cosine;winner=row.intent}
  }
- return score>=.67?winner:-1
+ if(score>=.67)return winner
+ const input=[...x].join(' ')
+ if(input.length>=5&&input.length<60){
+  const near=new Set()
+  for(const row of samples){
+   const target=[...row.x].join(' ')
+   if(Math.abs(target.length-input.length)>1)continue
+   let i=0
+   while(i<input.length&&target[i]===input[i])i++
+   const a=input.slice(i),b=target.slice(i)
+   if(a.slice(1)===b||a===b.slice(1)||a.slice(1)===b.slice(1)||
+     (a[0]===b[1]&&a[1]===b[0]&&a.slice(2)===b.slice(2)))near.add(row.intent)
+  }
+  if(near.size===1)return [...near][0]
+ }
+ return -1
 }
 function summarize(text){
  const sentences=text.split(/(?<=[.!?।])\s+|\n+/u).filter(Boolean)
@@ -50,6 +65,11 @@ export function localAnswer(text,history=[]){
  const q=text.trim()
  if(greeting(q))return {text:tamil||/^vanakkam/i.test(q)?'வணக்கம்! நான் Nexus Zero. இன்று என்ன உதவி வேண்டும்?':'Hi! I’m Nexus Zero. What would you like to learn today?'}
  const last=history.at(-1)
+ const pair=q.replace(/^(?:compare|difference between|ஒப்பிடு) /i,'').replace(/(?: ஒப்பிடு| வித்தியாசம்)?[?]*$/,'').split(/ (?:vs\.?|and|versus|மற்றும்) /i)
+ if(pair.length===2){
+  const ids=pair.map(intentOf)
+  if(ids.every(id=>id>0)&&ids[0]!==ids[1])return {text:ids.map((id,i)=>pair[i]+' — '+topics[id][tamil?2:1]).join('\n\n')}
+ }
  const stats=q.match(/^(mean|average|median|sum|சராசரி|மத்திய மதிப்பு|கூட்டுத்தொகை)\s*[:：]?\s+([-+.\d,\s]+)$/i)
  if(stats){
   const values=stats[2].trim().split(/[,\s]+/).map(Number)
@@ -114,4 +134,34 @@ export async function reply(engine,text,history,signal,write){
  }})
  if(!out.trim())throw Error('No reply. Try a shorter question or start a new chat.')
  return {text:out}
+}
+
+// Character trigram counts and a prefix index trained only on bundled questions.
+const counts=new Map(),prefixes=new Map()
+for(const [aliases] of topics.slice(1)){
+ for(const alias of aliases.split('|')){
+  const term=keys(alias).join(' ')
+  if(!term||/^(why|who|learn|use) /.test(term))continue
+  const q=ta(term)?term+' என்றால் என்ன?':'what is '+term+'?'
+  for(let i=0;i<q.length;i++){
+   const ctx=q.slice(Math.max(0,i-2),i)
+   if(!counts.has(ctx))counts.set(ctx,new Map())
+   const row=counts.get(ctx)
+   row.set(q[i],(row.get(q[i])||0)+1)
+   if(i>=3){
+    const start=q.slice(0,i)
+    if(!prefixes.has(start))prefixes.set(start,new Set())
+    prefixes.get(start).add(q[i])
+   }
+  }
+ }
+}
+export function predict(prefix){
+ let s=prefix.trimStart().normalize().toLowerCase()
+ if(!prefixes.has(s))return ''
+ while(prefixes.has(s)){
+  const row=counts.get(s.slice(-2))
+  s+=[...prefixes.get(s)].sort((a,b)=>row.get(b)-row.get(a))[0]
+ }
+ return s
 }

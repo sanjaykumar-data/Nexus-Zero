@@ -1,3 +1,4 @@
+import {tools} from './skills.js'
 import {countries,elements} from './catalog.js'
 const tamil=/[\u0b80-\u0bff]/
 const clean=s=>s.normalize('NFC').toLowerCase().replace(/[’']s\b/g,'').replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim()
@@ -46,6 +47,7 @@ const units={
  kg:['g',1000],g:['g',1],mg:['g',.001],lb:['g',453.59237],l:['l',1],ml:['l',.001],
  days:['s',86400],hours:['s',3600],minutes:['s',60],seconds:['s',1]}
 export function everyday(question,now=new Date(),history=[]){
+ const tool=tools(question,now,history);if(tool)return tool
  const q=question.trim().normalize('NFC'),s=clean(q),ta=tamil.test(s)||tanglish.test(s)
  if(!q||q.length>200||/^(summari|compare|சுருக்கம்|ஒப்பிடு)/.test(s))return null
  const result=clock(q,now)

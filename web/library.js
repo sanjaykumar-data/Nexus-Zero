@@ -44,7 +44,7 @@ async function list(scope){
  }
  if(!key)return [...temporary.values(),...await transaction('readonly',s=>s.getAll())]
  const records=await transaction('readonly',s=>s.getAll(),secure)
- return Promise.all(records.filter(r=>r.id!=='vault'&&(!scope||r.id===scope)).map(r=>unseal(key,r)))
+ return Promise.all(records.filter(r=>r.id!=='vault'&&r.id!=='chat-v1'&&(!scope||r.id===scope)).map(r=>unseal(key,r)))
 }
 async function index(file){
   if(file.size>25*1024*1024)throw Error('Choose a PDF under 25 MB.')
@@ -110,4 +110,19 @@ export async function api(url,options={}){
     return {completion:lm.generate(q)}
   }
   return runSearch(docs.filter(d=>!scope||scope===d.id),q)
+}
+
+export async function memory(action,turns=[]){
+ const active=key,id='chat-v1'
+ if(!active)throw Error('Open Vault before starting a chat.')
+ if(action==='save'&&turns.length){
+  const record=await seal(active,id,turns.slice(-30))
+  return transaction('readwrite',s=>s.put(record),secure)
+ }
+ if(action==='restore'){
+  const record=await transaction('readonly',s=>s.get(id),secure)
+  return record?unseal(active,record):[]
+ }
+ if(action==='forget')return transaction('readwrite',s=>s.delete(id),secure)
+ throw Error('Send a message first.')
 }
