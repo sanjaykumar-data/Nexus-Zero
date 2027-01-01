@@ -116,6 +116,37 @@ def page(key: str, number: int):
 STOP = set('a an the what who where when how why is are was were do does did have has for of to on from and in this that with about tell me my document pdf please explain'.split())
 
 
+from pydantic import BaseModel, Field
+
+
+class Conversation(BaseModel):
+    question: str = Field(min_length=1, max_length=1500)
+    turns: list[tuple[str, str]] = Field(default_factory=list, max_length=4)
+
+
+@app.post('/chat')
+def chat(request: Conversation):
+    if MODEL not in {'qwen3:1.7b', 'qwen3:0.6b', 'qwen2.5:1.5b'}:
+        raise HTTPException(503, 'Open start-ai.bat to enable local chat.')
+    messages = [{'role': 'system', 'content': 'Answer in the language of the question. Be clear when uncertain. No documents or internet are available.'}]
+    for question, answer in request.turns:
+        messages.extend([{'role': 'user', 'content': question[:500]},
+                         {'role': 'assistant', 'content': answer[:800]}])
+    messages.append({'role': 'user', 'content': request.question})
+    try:
+        with httpx.Client(trust_env=False, timeout=240) as client:
+            response = client.post('http://127.0.0.1:11434/api/chat', json={
+                'model': MODEL, 'stream': False, 'messages': messages,
+                **({'think': False} if MODEL.startswith('qwen3:') else {}),
+                'options': {'num_ctx': 4096, 'num_predict': 512, 'temperature': 0.4}})
+            answer = response.raise_for_status().json()['message']['content']
+            if not isinstance(answer, str) or not answer.strip():
+                raise ValueError()
+            return dict(answer=answer, hits=[])
+    except (httpx.HTTPError, ValueError, TypeError, KeyError):
+        raise HTTPException(503, 'Local chat unavailable. Check Ollama and the installed model.')
+
+
 @app.get('/search')
 def search(q: str, doc: str = '', ai: bool = False):
     words = [w for w in re.findall(r'[^\W_]+', q[:500].lower()) if w not in STOP]

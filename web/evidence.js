@@ -1,5 +1,16 @@
+import net from './neural.js'
+export function logit(inputs){
+ let a=inputs
+ for(const [i,{w,b}] of net.layers.entries()){
+   a=b.map((bias,j)=>{
+     const z=a.reduce((sum,x,k)=>sum+x*w[k][j],bias)
+     return i===net.layers.length-1?z:Math.max(0,z)
+   })
+ }
+ return a[0]
+}
 import model from './weights.js'
-import {query,features} from './features.js'
+import {query,features,neuralFeatures} from './features.js'
 
 export function evaluate(docs,q){
  const spec=query(q)
@@ -10,9 +21,12 @@ export function evaluate(docs,q){
    for(const body of page.split(/(?<=[.!?।])\s+|\n+/u).flatMap(line=>line.match(/.{1,650}(?:\s|$)|.{1,650}/gu)||[])){
      const x=features(spec,body)
      if(!x[0])continue
-     const score=x.reduce((z,f,j)=>z+f*model.weights[j],model.bias)
-     if(!top||score>top.score)top={body,score,doc:doc.id,name:doc.name,page:i+1,
-       accepted:score>=0.6&&x[0]>=0.6&&!x[6]&&!x[5]&&!x[8]}
+     const prior=x.reduce((z,f,j)=>z+f*model.weights[j],model.bias)
+     const tamil=/[\u0b80-\u0bff]/u.test(q+body)
+     const score=tamil?prior:logit(neuralFeatures(spec,body,x))
+     const accepted=(tamil?prior>=0.6&&x[0]>=0.6:(score>=0.25&&x[0]>=0.35||prior>=0.6&&x[0]>=0.6))&&!x[6]&&!x[5]&&!x[8]
+     if(!top||(accepted&&!top.accepted)||(accepted===top.accepted&&score>top.score))top={body,score,doc:doc.id,name:doc.name,page:i+1,
+       accepted}
    }
    if(top)best.push(top)
  })

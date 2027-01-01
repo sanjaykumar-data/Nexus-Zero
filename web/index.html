@@ -10,7 +10,7 @@
 <b class="brand"><svg viewBox="0 0 32 32" fill="none" stroke="white" stroke-width="4"><path d="M3 28V5L19 28M13 4l16 23V4"/></svg>Nexus Zero<button id="close" aria-label="Close library">×</button></b>
 <button class="primary" id="add">＋　Add PDFs</button>
 <h3 id="count">LIBRARY</h3><div id="files"></div>
-<div class="privacy">Nexus Evidence 1<br><small>Runs on this device. Extracted text is saved in this browser until removed or site data is cleared.</small></div>
+<div class="privacy">Nexus Evidence 2<br><small>Runs on this device. Extracted text is saved in this browser until removed or site data is cleared.</small></div>
 </aside>
 <main>
 <header><button id="menu" aria-label="Open library">☰</button>Workspace <span><b id="offline">Local search</b></span><button id="reset" title="Clear conversation" aria-label="Clear conversation">↻</button></header>
@@ -23,7 +23,7 @@
 <h1 id="title">Explore your documents</h1><p id="intro">Add a PDF to search its contents and open the exact page behind each result.</p>
 <button id="drop">Choose PDFs or drop them here<br><small>Text PDFs · 25 MB each · Up to 400 pages</small></button><button id="sample" class="dim">Try a two-page PDF ↗</button></section>
 <section id="chat" aria-live="polite"></section></div>
-<footer><form id="ask"><input id="query" placeholder="Ask a question in English or Tamil…" aria-label="Question" maxlength="500" required autocomplete="off">
+<footer><div class="bar"><button id="pdfmode" class="active">PDF evidence</button><button id="general" hidden>Offline chat</button><button id="update" class="dim" style="margin-left:auto">Check updates</button></div><form id="ask"><input id="query" placeholder="Ask a question in English or Tamil…" aria-label="Question" maxlength="500" required autocomplete="off">
 <div class="bar"><button type="button" id="plus" aria-label="Upload PDF">＋</button><select id="scope" aria-label="Search scope"></select><button class="primary" id="send" aria-label="Search">↑</button></div></form>
 <div role="status" id="status"></div></footer></main>
 <input type="file" id="pick" multiple accept=".pdf" hidden>

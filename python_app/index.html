@@ -23,7 +23,7 @@
 <h1 id="title">Explore your documents</h1><p id="intro">Add a PDF to search its contents and open the exact page behind each result.</p>
 <button id="drop">Choose PDFs or drop them here<br><small>Text PDFs · 25 MB each · Up to 400 pages</small></button></section>
 <section id="chat" aria-live="polite"></section></div>
-<footer><form id="ask"><input id="query" placeholder="Ask about your documents…" aria-label="Question" maxlength="500" required autocomplete="off">
+<footer><div id="tabs" hidden><button id="evidence" class="active">PDF search</button> <button id="general">Offline chat</button></div><form id="ask"><input id="query" placeholder="Ask about your documents…" aria-label="Question" maxlength="500" required autocomplete="off">
 <div class="bar"><button type="button" id="plus" aria-label="Upload PDF">＋</button><select id="scope" aria-label="Search scope"></select><label id="mode" hidden><input type="checkbox" id="ai" style="width:auto"> Local AI</label><button class="primary" id="send" aria-label="Search">↑</button></div></form>
 <div role="status" id="status"></div></footer></main>
 <input type="file" id="pick" multiple accept=".pdf" hidden>
@@ -34,12 +34,15 @@ const statusText=t=>$('status').textContent=t
 const node=(tag,t)=>{let n=document.createElement(tag);n.textContent=t;return n}
 let docs=[],revision=0
 async function api(url,options={}){
- const r=await fetch(url,{...options,headers:{'X-Nexus':'local'}})
+ const r=await fetch(url,{...options,headers:{...options.headers,'X-Nexus':'local'}})
  const data=await r.json()
  if(!r.ok)throw Error(data.detail||'Request failed')
  return data
 }
+let turns=[],general=false
 function reset(){
+ turns=[]
+
  revision++;$('chat').replaceChildren();$('hero').hidden=false;$('send').disabled=false
  $('query').value='';$('source').textContent=$('body').textContent='';statusText('')
 }
@@ -63,7 +66,7 @@ function render(){
 }
 async function refresh(){
  const data=await api('/library');docs=data.docs
- $('mode').hidden=!data.model; $('ai').checked=!!data.model; $('mode').title=data.model
+ $('tabs').hidden=!data.model; $('mode').hidden=general||!data.model; $('ai').checked=!!data.model; $('mode').title=data.model
  let old=$('scope').value
  $('scope').replaceChildren(new Option('All documents',''),...docs.map(d=>new Option(d.name,d.id)))
  if(docs.some(d=>d.id===old))$('scope').value=old
@@ -87,18 +90,33 @@ $('pick').onchange=e=>{upload([...e.target.files]);e.target.value=''}
 document.ondragover=e=>{e.preventDefault();$('ask').classList.add('drag')}
 document.ondragleave=()=>$('ask').classList.remove('drag')
 document.ondrop=e=>{e.preventDefault();$('ask').classList.remove('drag');upload([...e.dataTransfer.files])}
+function setMode(chat){
+ if(general===chat)return
+ reset();general=chat;render()
+ $('evidence').classList.toggle('active',!chat);$('general').classList.toggle('active',chat)
+ $('mode').hidden=$('scope').hidden=$('plus').hidden=chat
+ $('query').placeholder=chat?'Ask Qwen a question…':'Ask about your documents…'
+ $('query').maxLength=chat?1500:500
+ if(chat){
+  $('drop').hidden=true
+  $('title').textContent='Offline chat'
+  $('intro').textContent='Qwen uses your last four turns on this computer. PDFs are excluded. Switching modes clears chat.'
+ }
+}
+$('general').onclick=()=>setMode(true)
+$('evidence').onclick=()=>setMode(false)
 $('ask').onsubmit=async e=>{
  e.preventDefault()
- if(!docs.length){statusText('Add a PDF to start searching.');return}
+ if($('send').disabled)return; if(!general&&!docs.length){statusText('Add a PDF to start searching.');return}
  const q=$('query').value.trim(),version=++revision
  $('send').disabled=true;statusText($('ai').checked?'Generating locally… Please keep Ollama running.':'Searching…')
  try{
-  const result=await api('/search?'+new URLSearchParams({q,doc:$('scope').value,ai:$('ai').checked}))
+  const result=general?await api('/chat',{method:'POST',body:JSON.stringify({question:q,turns}),headers:{'Content-Type':'application/json'}}):await api('/search?'+new URLSearchParams({q,doc:$('scope').value,ai:$('ai').checked}))
   if(version!==revision)return
   $('hero').hidden=true
   const a=node('article','');a.append(node('h2',q))
   if(result.answer)a.append(node('p',result.answer))
-  a.append(node('small',result.hits.length?'SOURCE PASSAGES':'No matches. Try another keyword or broaden your search.'))
+  if(general){turns.push([q,result.answer]);turns=turns.slice(-4)}else a.append(node('small',result.hits.length?'SOURCE PASSAGES':'No matches. Try another keyword or broaden your search.'))
   result.hits.forEach((h,i)=>{
    let b=node('button','['+(i+1)+']  '+h.name+'  ·  Page '+h.page+'  ↗')
    b.className='hit';b.append(node('p',h.body))

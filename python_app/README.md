@@ -25,3 +25,7 @@ With Ollama installed and running locally, download a small local model once. In
     start.bat
 
 On macOS or Linux run the pull command and then NEXUS_MODEL=qwen3:1.7b python app.py. Enable Local AI beside the search scope. The question and up to three passages go to the local Ollama API. Use a local model only. Check generated citations against the source text. Without a model the app returns ranked excerpts. This edition does not implement vector search, original PDF rendering or WebGPU.
+
+## Offline chat
+
+After the first installation and local model download, launch start-ai.bat and select Offline chat. General conversation uses the local Ollama chat endpoint and keeps up to four recent turns in page memory. PDFs remain separate. Use PDF search for document questions. The web edition under web/ uses its own trained ranking model. The desktop app uses SQLite search and optional Qwen. The Python tests use a simulated local model response. To disable Ollama cloud features set OLLAMA_NO_CLOUD=1 for the Ollama process and restart Ollama.

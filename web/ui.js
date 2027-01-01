@@ -4,7 +4,10 @@ const statusText=t=>$('status').textContent=t
 const node=(tag,t)=>{let n=document.createElement(tag);n.textContent=t;return n}
 let docs=[],revision=0
 import {api} from './library.js'
+let general=false, history=[]
 function reset(){
+ history=[]
+
  revision++;$('chat').replaceChildren();$('hero').hidden=false;$('send').disabled=false
  $('query').value='';$('source').textContent=$('body').textContent='';statusText('')
 }
@@ -58,10 +61,24 @@ document.ondragleave=()=>$('ask').classList.remove('drag')
 document.ondrop=e=>{e.preventDefault();$('ask').classList.remove('drag');upload([...e.dataTransfer.files])}
 $('ask').onsubmit=async e=>{
  e.preventDefault()
- if(!docs.length){statusText('Add a PDF to start searching.');return}
+ if(!general&&!docs.length){statusText('Add a PDF to start searching.');return}
  if($('send').disabled)return; const q=$('query').value.trim(),version=++revision
  $('send').disabled=true;statusText('Searching on this device…')
  try{
+  if(general){
+   const session=await LanguageModel.create()
+   try{
+    const prompt=history.slice(-4).map(turn=>turn.join('\n')).join('\n')+'\nUser: '+q+'\nAssistant:'
+    const answer=await session.prompt(prompt,{signal:AbortSignal.timeout(120000)})
+    if(version!==revision)return
+    history.push(['User: '+q,'Assistant: '+answer.slice(-1200)])
+    $('hero').hidden=true
+    const a=node('article','')
+    a.append(node('h2',q),node('small','BROWSER AI · GENERAL CHAT'),node('p',answer))
+    $('chat').append(a);a.scrollIntoView();$('query').value='';statusText('')
+   }finally{session.destroy()}
+   return
+  }
   const result=await api('/search?'+new URLSearchParams({q,doc:$('scope').value}))
   if(version!==revision)return
   $('hero').hidden=true
@@ -69,7 +86,7 @@ $('ask').onsubmit=async e=>{
   if(result.answer){
    const line=node('p',result.answer)
    if(result.quoted)line.className='quote'
-   a.append(node('small',result.quoted?'NEXUS EVIDENCE 1 · DIRECT QUOTE':'NEXUS EVIDENCE 1'),line)
+   a.append(node('small',result.quoted?'NEXUS EVIDENCE 2 · DIRECT QUOTE':'NEXUS EVIDENCE 2'),line)
   }
   a.append(node('small',result.hits.length?'SOURCE PASSAGES':'No matches. Try another keyword or broaden your search.'))
   result.hits.forEach((h,i)=>{
@@ -99,4 +116,37 @@ if('serviceWorker' in navigator){
    await navigator.serviceWorker.ready
    label.textContent='Offline ready'
  }).catch(()=>label.textContent='Cache failed')
+}
+
+function switchMode(chat){
+ if(chat===general)return
+ reset(); general=chat
+ $('pdfmode').classList.toggle('active',!chat)
+ $('general').classList.toggle('active',chat)
+ $('scope').hidden=$('plus').hidden=chat
+ $('query').placeholder=chat?'Ask your local browser model…':'Ask a question in English or Tamil…'
+ render()
+ if(chat){
+  $('drop').hidden=$('sample').hidden=true
+  $('title').textContent='Offline chat'
+  $('intro').textContent='Uses the built-in browser model. PDFs stay separate. Changing modes clears the conversation.'
+ }
+}
+$('pdfmode').onclick=()=>switchMode(false)
+$('general').onclick=()=>switchMode(true)
+globalThis.LanguageModel?.availability?.().then(state=>{$('general').hidden=state!=='available'}).catch(()=>{})
+$('update').onclick=async()=>{
+ try{
+  const reg=await navigator.serviceWorker.getRegistration()
+  if(!reg)throw Error()
+  statusText('Checking for updates…')
+  await reg.update()
+  const worker=reg.installing||reg.waiting
+  if(!worker){statusText('Update check complete. Reopen the page to use the cached version.');return}
+  statusText('Saving new version…')
+  worker.addEventListener('statechange',()=>{
+    if(worker.state==='activated')statusText('Update saved. Reload to apply.')
+    if(worker.state==='redundant')statusText('Update failed. Previous version retained.')
+  })
+ }catch{statusText('Connect to the internet to check for updates.')}
 }
