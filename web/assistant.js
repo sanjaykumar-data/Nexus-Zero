@@ -1,3 +1,4 @@
+import {choose} from './decoder.js'
 import {everyday} from './everyday.js'
 import topics from './topics.js'
 const ta=s=>/[\u0b80-\u0bff]/u.test(s)
@@ -224,7 +225,7 @@ export function predict(prefix){
  if(!prefixes.has(s))return ''
  while(prefixes.has(s)){
   const row=counts.get(s.slice(-2))
-  s+=[...prefixes.get(s)].sort((a,b)=>row.get(b)-row.get(a))[0]
+  s+=choose(s,prefixes.get(s),row)
  }
  return s
 }
