@@ -50,6 +50,7 @@ export function everyday(question,now=new Date(),history=[]){
  const tool=tools(question,now,history);if(tool)return tool
  const q=question.trim().normalize('NFC'),s=clean(q),ta=tamil.test(s)||tanglish.test(s)
  if(!q||q.length>200||/^(summari|compare|சுருக்கம்|ஒப்பிடு)/.test(s))return null
+ const chat=conversation(s,history);if(chat)return chat
  const result=clock(q,now)
  if(result)return {text:result,source:'Device clock'}
  const conversion=q.match(/^(?:convert\s+)?(-?\d+(?:\.\d+)?)\s*°?([a-z]+)\s+(?:to|in|into)\s+°?([a-z]+)\s*[?]?$/i)
@@ -70,7 +71,7 @@ export function everyday(question,now=new Date(),history=[]){
    const cash=/currency|நாணய/.test(s),area=/continent|region|கண்டம்/.test(s)
    const label=cash?(ta?'நாணயக் குறியீடு':'Currency'):area?(ta?'பகுதி':'Region'):(ta?'தலைநகரம்':'Capital')
    const field=cash?currency:area?region:city
-   if(field)return {text:(ta&&names?names.of(code):name)+' · '+label+' — '+field,source:'Offline country table',country}
+   if(field)return {text:(ta&&names?names.of(code):name)+' · '+label+' — '+field,source:'Offline country table',country,field:cash?'currency':area?'region':'capital'}
   }
  }
  if(/\b(atomic|element|symbol|periodic|chemical)\b|அணு|தனிம|குறியீடு/.test(s)){
@@ -85,4 +86,41 @@ export function everyday(question,now=new Date(),history=[]){
  }
  if(/\b(weather|news|live score|stock price)\b|வானிலை|செய்திகள்/.test(s)&&/today|now|current|latest|live|இன்று|இப்போ|இன்னைக்கு|தற்போதைய|innaiku|inniku/.test(s))return {text:ta?'இதற்கு நேரடித் தகவல் தேவை. இணையமின்றி என்னால் சரிபார்க்க முடியாது.':'I cannot verify this live information offline.',source:'Offline'}
  return null
+}
+
+import verses from './verses.js'
+const normalized=verses.map(clean)
+function conversation(s,history){
+ const last=history.at(-1)
+ const ta=tamil.test(s)||/^(epdi|eppadi|nalla|nandri|enna|vanakkam|appo)/.test(s)
+ const answer=(en,tn)=>({text:ta?tn:en,source:'Nexus Lite'})
+ if(/^(hi |hello |ஹாய் |வணக்கம் )?(how are you( doing)?|how s it going|எப்படி இருக்க(ீங்க|ீங்கப்பா|ிறாய்|ிறீர்கள்|ே|ா)?|நல்லா இருக்கியா|ep+p?adi iruk(k)?(a|inga)|epdi iruka|epdi irukka|நலமா)$/.test(s))
+  return answer('I’m ready to chat. How’s your day going?','பேசத் தயாரா இருக்கேன். உங்க நாள் எப்படி போகுது?')
+ if(/^(i m (good|fine)|i am (good|fine)|நல்லா இருக்கேன்|nalla iruken|nalla irukken)$/.test(s))
+  return answer('Good to hear! What are you working on today?','சந்தோஷம்! இன்னைக்கு என்ன வேலை பண்ணிட்டு இருக்கீங்க?')
+ if(/^(thanks( a lot)?|thank you( so much)?|நன்றி|ரொம்ப நன்றி|nandri)$/.test(s))return answer('You’re welcome!','மகிழ்ச்சி!')
+ if(/^(bye|goodbye|see you|போயிட்டு வரேன்)$/.test(s))return answer('Take care!','போயிட்டு வாங்க!')
+ if(/^(help|what can you do|என்ன செய்ய முடியும்|உன்னால என்ன பண்ண முடியும்|enna panna mudiyum)$/.test(s))return answer('Try “capital of Japan”, “currency?”, “Kural 1”, “explain gravity” or “(18+2)*5”. For free-form writing, select Local GGUF.','“ஜப்பான் தலைநகரம்”, “அதன் நாணயம்”, “குறள் 1”, “ஒளிச்சேர்க்கை என்றால் என்ன” அல்லது “(18+2)*5” என்று கேளுங்கள்.')
+ const verse=i=>i>=0&&i<verses.length?{text:'குறள் '+(i+1)+'\n'+verses[i],verse:i,source:'திருவள்ளுவர் · திருக்குறள்'}:answer('Choose a number from 1 to 1330.','1 முதல் 1330 வரை ஒரு எண்ணைக் கொடுங்கள்.')
+ const match=s.match(/^(?:திருக்?குறள்|குறள்|thirukkural|tirukkural|kural) (?:(?:எண்|number|no) )?(\d+)(?: சொல்லு)?$/)
+ if(match)return verse(Number(match[1])-1)
+ if(last?.verse!=null&&/^(next|previous|அடுத்து|அடுத்தது|முந்தையது|அடுத்த குறள்)$/.test(s))return verse(last.verse+(/^(previous|முந்தையது)$/.test(s)?-1:1))
+ const search=s.match(/^(?:குறள் தேடு |kural search |திருக்குறள் தேடு )(.+)$|^(.+) வரும் குறள் எது$/)
+ if(search){
+  const term=search[1]||search[2]
+  const hits=normalized.flatMap((v,i)=>v.includes(term)?[i]:[])
+  if(!hits.length)return answer('No matching couplet.','இந்தச் சொற்றொடர் கிடைக்கவில்லை.')
+  if(hits.length===1)return verse(hits[0])
+  return {text:hits.length+' முடிவுகள் · முதல் '+Math.min(5,hits.length)+'\n'+hits.slice(0,5).map(i=>verse(i).text).join('\n\n'),source:'திருக்குறள்'}
+ }
+ const key=s.replace(/^(?:what about|how about|and|அப்போ|அப்ப|appo|tell me about|where is|பற்றி சொல்லு) /,'').replace(/ பற்றி சொல்லு$/,'')
+ const row=aliases.get(key)
+ if(row){
+  const [code,label,capital,currency,region]=row
+  const field=last?.field
+  const data={capital,currency,region}
+  const labels=ta?{capital:'தலைநகரம்',currency:'நாணயம்',region:'பகுதி'}:{capital:'Capital',currency:'Currency',region:'Region'}
+  const fields=field?[field]:Object.keys(data)
+  return {text:(ta&&names?names.of(code):label)+'\n'+fields.filter(f=>data[f]).map(f=>labels[f]+' — '+data[f]).join('\n'),country:key,field,source:'Offline country table'}
+ }
 }
