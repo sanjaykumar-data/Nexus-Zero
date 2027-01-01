@@ -63,7 +63,7 @@ function render(){
 }
 async function refresh(){
  const data=await api('/library');docs=data.docs
- $('mode').hidden=!data.model
+ $('mode').hidden=!data.model; $('ai').checked=!!data.model; $('mode').title=data.model
  let old=$('scope').value
  $('scope').replaceChildren(new Option('All documents',''),...docs.map(d=>new Option(d.name,d.id)))
  if(docs.some(d=>d.id===old))$('scope').value=old
@@ -91,7 +91,7 @@ $('ask').onsubmit=async e=>{
  e.preventDefault()
  if(!docs.length){statusText('Add a PDF to start searching.');return}
  const q=$('query').value.trim(),version=++revision
- $('send').disabled=true;statusText('Searching…')
+ $('send').disabled=true;statusText($('ai').checked?'Generating locally… Please keep Ollama running.':'Searching…')
  try{
   const result=await api('/search?'+new URLSearchParams({q,doc:$('scope').value,ai:$('ai').checked}))
   if(version!==revision)return

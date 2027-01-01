@@ -16,10 +16,12 @@ The local FastAPI process uses SQLite FTS5 with BM25 ranking and prefix terms. I
 
 ## Optional generated answers
 
+Windows shortcut: open Ollama and run start-ai.bat to download Qwen3 1.7B if missing and enable AI. If port 8765 is busy, use the URL printed by the launcher. The web and desktop libraries are separate.
+
 With Ollama installed and running locally, download a small local model once. In Windows Command Prompt run
 
-    ollama pull qwen2.5:1.5b
-    set NEXUS_MODEL=qwen2.5:1.5b
+    ollama pull qwen3:1.7b
+    set NEXUS_MODEL=qwen3:1.7b
     start.bat
 
-On macOS or Linux run the pull command and then NEXUS_MODEL=qwen2.5:1.5b python app.py. Enable Local AI beside the search scope. The question and up to five passages go to the local Ollama API. Use a local model only. Check generated citations against the source text. Without a model the app returns ranked excerpts. This edition does not implement vector search, original PDF rendering or WebGPU.
+On macOS or Linux run the pull command and then NEXUS_MODEL=qwen3:1.7b python app.py. Enable Local AI beside the search scope. The question and up to three passages go to the local Ollama API. Use a local model only. Check generated citations against the source text. Without a model the app returns ranked excerpts. This edition does not implement vector search, original PDF rendering or WebGPU.
