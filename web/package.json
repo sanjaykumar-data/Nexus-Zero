@@ -1,0 +1,1 @@
+{"private":true,"type":"module","scripts":{"build":"node build.js"},"dependencies":{"pdfjs-dist":"5.6.205"}}
