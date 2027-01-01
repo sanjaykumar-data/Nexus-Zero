@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexus Zero · Workspace</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101112;color:#f6f6f6;font:14px Arial,sans-serif;display:flex;height:100dvh;color-scheme:dark}button,input,select{font:inherit;color:inherit}button,select{cursor:pointer;border:none;background:transparent;border-radius:9px;padding:10px}button:hover{background:#28292b}button:disabled{opacity:.5;cursor:wait}aside{width:265px;background:#0b0c0d;border-right:1px solid #252628;padding:26px 18px 18px;display:flex;flex-direction:column;flex-shrink:0}
+.brand{display:flex;align-items:center;gap:11px;font-size:19px;letter-spacing:-.7px;margin:0 6px 34px}.brand svg{width:30px}.primary{background:#f2f2f2;color:#121314;font-weight:600;padding:13px}.primary:hover{background:#ddd}small,#status,.dim{color:#a6a9b0;font-size:13px;line-height:1.6}h3{font:11px monospace;letter-spacing:1.6px;color:#989ca2;margin:32px 7px 12px}#files{overflow:auto;flex:1}.row,header,footer,.bar{display:flex;align-items:center;gap:9px}.row button:first-child{flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row button:last-child{color:#aaa}.active{background:#232426}.privacy{border-top:1px solid #292a2c;padding:19px 7px 0;line-height:1.7}main{flex:1;min-width:0;display:flex;flex-direction:column}header{height:70px;flex-shrink:0;border-bottom:1px solid #262728;padding:0 4%;font-weight:600}header span{margin-left:auto;color:#b8bec0;font:12px monospace}header span:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#92e4bb;margin-right:9px}#scroll{overflow:auto;flex:1;display:flex;flex-direction:column}section,footer{width:min(780px,91%);margin:0 auto}#hero{text-align:center;margin:auto;padding:32px 0}h1{font-size:clamp(29px,4vw,46px);font-weight:500;letter-spacing:-1.8px;margin:14px 0}p{line-height:1.65;color:#b8babf;margin:8px 0;overflow-wrap:anywhere}#hero p{font-size:16px;max-width:420px;margin:auto}#drop{margin:28px auto 0;border:1px dashed #505256;padding:19px;width:min(370px,100%);display:block;background:#17181a}#drop:hover,.drag{outline:1px solid #ddd}footer{flex-direction:column;align-items:stretch;padding:16px 0 19px}form{border:1px solid #393b3f;border-radius:19px;background:#1b1c1f;padding:12px;box-shadow:0 12px 30px #0002}form:focus-within{border-color:#888}input{width:100%;padding:10px 7px 20px;background:none;border:0;outline:none;font-size:16px}select{background:#26272a;max-width:48%;font-size:13px}#send{margin-left:auto;font-size:21px;padding:6px;width:38px}#status{text-align:center;min-height:21px}article{margin:23px 0}article h2{font-size:22px;overflow-wrap:anywhere}article p,dialog p{white-space:pre-wrap}.hit{width:100%;text-align:left;display:block;border:1px solid #333538;margin:10px 0;padding:17px;background:#18191b;overflow-wrap:anywhere}.hit p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:0}dialog{background:#17181a;color:white;border:1px solid #444;border-radius:16px;width:min(680px,94%);padding:24px;overflow-wrap:anywhere}dialog::backdrop{background:#000a}dialog p{font-size:16px;line-height:1.8}#menu,#close{display:none}[hidden]{display:none!important}
+@media(max-width:740px){aside{display:none}aside.open{display:flex;position:fixed;inset:0 auto 0 0;z-index:2;box-shadow:0 0 0 100vw #0009}#menu,#close{display:block}#close{margin-left:auto}header{height:55px}#hero svg{height:85px}#hero p{font-size:14px}footer{padding:8px 0}#drop{margin-top:18px}.bar{gap:4px}}
+</style>
+<aside id="side">
+<b class="brand"><svg viewBox="0 0 32 32" fill="none" stroke="white" stroke-width="4"><path d="M3 28V5L19 28M13 4l16 23V4"/></svg>Nexus Zero<button id="close" aria-label="Close library">×</button></b>
+<button class="primary" id="add">＋　Add PDFs</button>
+<h3 id="count">LIBRARY</h3><div id="files"></div>
+<div class="privacy">Local storage<br><small>Indexed text stays on this device.</small></div>
+</aside>
+<main>
+<header><button id="menu" aria-label="Open library">☰</button>Workspace <span>Local</span><button id="reset" title="Clear conversation" aria-label="Clear conversation">↻</button></header>
+<div id="scroll">
+<section id="hero">
+<svg width="190" height="135" viewBox="0 0 190 135" aria-hidden="true">
+<defs><pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r=".8" fill="#606265"/></pattern><linearGradient id="g" x2=".8" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#92969c"/></linearGradient></defs>
+<rect width="190" height="135" fill="url(#dots)"/>
+<g transform="translate(95 64)" stroke-linejoin="round"><path d="M-61 28L0 -3 61 28 0 59Z" stroke="#777" fill="#191a1d"/><path d="M-61 12L0 -19 61 12 0 43Z" stroke="#ccc" fill="#303236"/><path d="M-61 -6L0 -37 61 -6 0 25Z" fill="url(#g)"/><path d="M-30 -7L-1 -22M-21 -2L14 -20M-12 3L6 -6" stroke="#54575c" stroke-width="3"/></g></svg>
+<h1 id="title">Explore your documents</h1><p id="intro">Add a PDF to search its contents and open the exact page behind each result.</p>
+<button id="drop">Choose PDFs or drop them here<br><small>Text PDFs · 25 MB each · Up to 400 pages</small></button></section>
+<section id="chat" aria-live="polite"></section></div>
+<footer><form id="ask"><input id="query" placeholder="Ask about your documents…" aria-label="Question" maxlength="500" required autocomplete="off">
+<div class="bar"><button type="button" id="plus" aria-label="Upload PDF">＋</button><select id="scope" aria-label="Search scope"></select><label id="mode" hidden><input type="checkbox" id="ai" style="width:auto"> Local AI</label><button class="primary" id="send" aria-label="Search">↑</button></div></form>
+<div role="status" id="status"></div></footer></main>
+<input type="file" id="pick" multiple accept=".pdf" hidden>
+<dialog id="reader"><button style="float:right" onclick="this.parentElement.close()">Close ×</button><h2 id="source"></h2><p id="body"></p></dialog>
+<script>
+const $=id=>document.getElementById(id)
+const statusText=t=>$('status').textContent=t
+const node=(tag,t)=>{let n=document.createElement(tag);n.textContent=t;return n}
+let docs=[],revision=0
+async function api(url,options={}){
+ const r=await fetch(url,{...options,headers:{'X-Nexus':'local'}})
+ const data=await r.json()
+ if(!r.ok)throw Error(data.detail||'Request failed')
+ return data
+}
+function reset(){
+ revision++;$('chat').replaceChildren();$('hero').hidden=false;$('send').disabled=false
+ $('query').value='';$('source').textContent=$('body').textContent='';statusText('')
+}
+function render(){
+ $('files').replaceChildren();$('count').textContent='LIBRARY  /  '+docs.length
+ $('drop').hidden=!!docs.length
+ $('title').textContent=docs.length?'What would you like to find?':'Explore your documents'
+ $('intro').textContent=docs.length?'Search for a topic, phrase or figure. Select any result to read the source page.':'Add a PDF to search its contents and open the exact page behind each result.'
+ if(!docs.length)$('files').append(node('p','No PDFs added yet.'))
+ for(let d of docs){
+  let row=node('div',''),b=node('button',d.name),del=node('button','×')
+  row.className='row';b.title=d.name+' · '+d.pages+' pages'
+  if($('scope').value===d.id)b.className='active'
+  b.onclick=()=>{$('scope').value=d.id;render();$('side').classList.remove('open');$('query').focus()}
+  del.setAttribute('aria-label','Remove '+d.name)
+  del.onclick=async()=>{if(confirm('Remove '+d.name+' and clear this conversation?')){
+   try{await api('/library/'+d.id,{method:'DELETE'});reset();await refresh()}catch(e){statusText(e.message)}
+  }}
+  row.append(b,del);$('files').append(row)
+ }
+}
+async function refresh(){
+ const data=await api('/library');docs=data.docs
+ $('mode').hidden=!data.model
+ let old=$('scope').value
+ $('scope').replaceChildren(new Option('All documents',''),...docs.map(d=>new Option(d.name,d.id)))
+ if(docs.some(d=>d.id===old))$('scope').value=old
+ render()
+}
+for(let id of ['add','drop','plus'])$(id).onclick=()=>$('pick').click()
+$('menu').onclick=()=>$('side').classList.add('open')
+$('close').onclick=()=>$('side').classList.remove('open')
+$('scope').onchange=render;$('reset').onclick=reset
+async function upload(files){
+ $('side').classList.remove('open')
+ let errors=[]
+ for(let f of files){
+  statusText('Indexing '+f.name+'…')
+  try{await api('/library?name='+encodeURIComponent(f.name),{method:'PUT',body:f})}
+  catch(e){errors.push(f.name+' · '+e.message)}
+ }
+ try{await refresh();statusText(errors.join(' · ')||'Ready to search');$('query').focus()}catch(e){statusText(e.message)}
+}
+$('pick').onchange=e=>{upload([...e.target.files]);e.target.value=''}
+document.ondragover=e=>{e.preventDefault();$('ask').classList.add('drag')}
+document.ondragleave=()=>$('ask').classList.remove('drag')
+document.ondrop=e=>{e.preventDefault();$('ask').classList.remove('drag');upload([...e.dataTransfer.files])}
+$('ask').onsubmit=async e=>{
+ e.preventDefault()
+ if(!docs.length){statusText('Add a PDF to start searching.');return}
+ const q=$('query').value.trim(),version=++revision
+ $('send').disabled=true;statusText('Searching…')
+ try{
+  const result=await api('/search?'+new URLSearchParams({q,doc:$('scope').value,ai:$('ai').checked}))
+  if(version!==revision)return
+  $('hero').hidden=true
+  const a=node('article','');a.append(node('h2',q))
+  if(result.answer)a.append(node('p',result.answer))
+  a.append(node('small',result.hits.length?'SOURCE PASSAGES':'No matches. Try another keyword or broaden your search.'))
+  result.hits.forEach((h,i)=>{
+   let b=node('button','['+(i+1)+']  '+h.name+'  ·  Page '+h.page+'  ↗')
+   b.className='hit';b.append(node('p',h.body))
+   b.onclick=async()=>{
+    try{let page=await api('/page/'+h.doc+'/'+h.page)
+     $('source').textContent=h.name+' · Page '+h.page;$('body').textContent=page.text;$('reader').showModal();$('reader').scrollTop=0
+    }catch(e){statusText(e.message)}
+   };a.append(b)
+  })
+  $('chat').append(a);a.scrollIntoView();$('query').value='';statusText('')
+ }catch(e){if(version===revision)statusText(e.message)}
+ finally{if(version===revision)$('send').disabled=false}
+}
+refresh().catch(e=>statusText(e.message))
+</script></html>
